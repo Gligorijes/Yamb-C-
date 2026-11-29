@@ -70,6 +70,9 @@ public static class Localization
         ["L.Error.OtherTurn"] = ("Na potezu je {0}.", "It is {0}'s turn."),
         ["L.Error.InvalidPlayer"] = ("Izabran je nevažeći igrač.", "The selected player is invalid."),
         ["L.Error.GameNotFound"] = ("Sačuvana partija nije pronađena.", "The saved game was not found."),
+        ["L.Error.GameDamaged"] = ("Sačuvana partija je oštećena i ne može se učitati.", "This saved game is damaged and cannot be loaded."),
+        ["L.Error.GameOver"] = ("Partija je već završena.", "The game is already over."),
+        ["L.Error.Generic"] = ("Došlo je do neočekivane greške.", "An unexpected error occurred."),
         ["L.Error.WriteAnnouncement"] = ("Najavili ste polje; ovog poteza možete upisati samo to polje u koloni Najava.", "You announced a cell; this turn you can only write that cell in the Announcement column."),
         ["L.Error.NotAvailable"] = ("Izabrano polje nije dostupno po trenutnim pravilima.", "The selected cell is not available under the current rules."),
         ["L.Error.MaximumColumn"] = ("Maksimalna kolona zahteva najveći mogući rezultat za izabrani red.", "The Maximum column requires the highest possible score for the selected row."),
@@ -302,11 +305,11 @@ public static class Localization
                red koji realno možete da ostvarite tim bacanjem.
 
             5. RUČNO
-               Upis je dozvoljen samo u potezu u kome su sve kockice
-               bačene odjednom, bez zadržavanja pre poslednjeg bacanja.
-               Ako ste zadržali makar jednu kockicu i ponovo bacali,
-               ova kolona u tom potezu nije dostupna. Koristite je kada
-               vam treba potpuno nov set kockica.
+               Upis je dozvoljen samo iz bacanja u kome su sve kockice
+               bačene odjednom, bez ijedne zadržane kockice.
+               Ako ste zadržali kockicu i ponovo bacali, pustite sve
+               kockice i bacite još jednom — tada se ponovo računa.
+               Koristite je kada vam treba potpuno nov set kockica.
 
             6. ODOZGO I ODOZDO
                U svakom potezu birate između prvog praznog reda odozgo
@@ -341,7 +344,7 @@ public static class Localization
                 dozvoljen samo ako bacanje daje teorijski maksimum za
                 taj red. Na primer: 1 = 5, 2 = 10, 3 = 15, 4 = 20,
                 5 = 25, 6 = 30, Max = 30, Min = 5, Kenta = 66,
-                Triling = 38, Ful = 48, Poker = 64, Jamb = 80.
+                Triling = 38, Ful = 58, Poker = 64, Jamb = 80.
                 Ako bacanje nije maksimalno, polje se ne može upisati.
             """,
             """
@@ -380,10 +383,10 @@ public static class Localization
 
             5. HAND
                A score may be written only in a turn where all dice were
-               rolled at once, without holding any die before the final
-               roll. If you held even one die and rolled again, this
-               column is unavailable that turn. Use it when you need a
-               completely fresh set of dice.
+               rolled at once, with no die held.
+               If you held a die and rolled again, release all dice
+               and roll once more — the result counts as hand again.
+               Use it when you need a completely fresh set of dice.
 
             6. BOTH ENDS
                Each turn you choose between the first empty row from the
@@ -420,7 +423,7 @@ public static class Localization
                 written only if the roll produces the theoretical maximum
                 for that row. For example: 1 = 5, 2 = 10, 3 = 15, 4 = 20,
                 5 = 25, 6 = 30, Max = 30, Min = 5, Straight = 66,
-                Three of a kind = 38, Full house = 48,
+                Three of a kind = 38, Full house = 58,
                 Four of a kind = 64, Yamb = 80.
                 If the roll is not maximal, the cell cannot be written.
             """),
@@ -539,6 +542,7 @@ public static class Localization
         ["L.Game.NotAvailable"] = ("Polje nije na redu.", "That cell is not available."),
         ["L.Game.CannotWrite"] = ("Ne možete da upišete.", "You cannot write there."),
         ["L.Game.Ok"] = ("U redu", "OK"),
+        ["L.Game.BotNoMove"] = ("Bot nema dostupan potez. Partija je zaustavljena.", "The bot has no available move. The game has been stopped."),
         ["L.Game.GameOver"] = ("Kraj igre", "Game over"),
         ["L.Game.Continue"] = ("Nastavi", "Continue"),
         ["L.Game.HandYambTitle"] = ("Neverovatna sreća!", "Incredible luck!"),
@@ -583,6 +587,17 @@ public static class Localization
         ["L.Game.Column.Obligatory.Tooltip"] = ("Obavezna – otključava se na kraju", "Obligatory - unlocked at the end"),
         ["L.Game.Column.Maximum.Name"] = ("Maksimalna", "Maximum"),
         ["L.Game.Column.Maximum.Tooltip"] = ("Samo maksimalni rezultat za izabrani red", "Only the maximum score for the chosen row"),
+
+        ["L.Game.Column.Downward.Short"] = ("▼", "▼"),
+        ["L.Game.Column.Free.Short"] = ("▼▲", "▼▲"),
+        ["L.Game.Column.Upward.Short"] = ("▲", "▲"),
+        ["L.Game.Column.Announcement.Short"] = ("N", "A"),
+        ["L.Game.Column.Hand.Short"] = ("R", "H"),
+        ["L.Game.Column.BothEnds.Short"] = ("▼\n▲", "▼\n▲"),
+        ["L.Game.Column.MiddleOut.Short"] = ("▲\n▼", "▲\n▼"),
+        ["L.Game.Column.Directed.Short"] = ("D", "D"),
+        ["L.Game.Column.Obligatory.Short"] = ("O", "O"),
+        ["L.Game.Column.Maximum.Short"] = ("M", "M"),
 
         ["L.Game.Row.Ones"] = ("1", "1"),
         ["L.Game.Row.Twos"] = ("2", "2"),

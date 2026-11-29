@@ -21,9 +21,7 @@ public partial class App : System.Windows.Application
             Localization.Apply(WpfSettings.Language);
             ThemeManager.Apply(WpfSettings.Theme);
 
-            var dataDir = Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "Yamb");
+            var dataDir = WpfSettings.DataDirectory;
             Directory.CreateDirectory(dataDir);
             var dbPath = Path.Combine(dataDir, "yamb.db");
 

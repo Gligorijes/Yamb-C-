@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Yamb.Application.DTOs;
 using Yamb.Application.Exceptions;
 using Yamb.Application.Interfaces;
@@ -16,19 +18,26 @@ public sealed class GameService : IGameService
     private readonly IAnalyticsService _analytics;
     private readonly IBotExperienceStore _experience;
     private readonly GameRuleset _ruleset;
+    private readonly ILogger<GameService> _logger;
+    private readonly IDomainEventPublisher _publisher;
+    private readonly SemaphoreSlim _gate = new(1, 1);
 
     public GameService(
         IGameRepository gameRepository,
         ILeaderboardService leaderboardService,
         IAnalyticsService analytics,
         GameRuleset ruleset,
-        IBotExperienceStore? experience = null)
+        IBotExperienceStore? experience = null,
+        ILogger<GameService>? logger = null,
+        IDomainEventPublisher? publisher = null)
     {
         _gameRepository = gameRepository;
         _leaderboardService = leaderboardService;
         _analytics = analytics;
         _experience = experience ?? NullBotExperienceStore.Instance;
         _ruleset = ruleset;
+        _logger = logger ?? NullLogger<GameService>.Instance;
+        _publisher = publisher ?? NoOpDomainEventPublisher.Instance;
     }
 
     public async Task<GameDto> StartGameAsync(StartGameCommand command)
@@ -60,94 +69,167 @@ public sealed class GameService : IGameService
 
     public Task<IReadOnlyList<GameSummaryDto>> ListGamesAsync() => _gameRepository.ListSummariesAsync();
 
-    public Task DeleteGameAsync(Guid gameId) => _gameRepository.DeleteAsync(gameId);
+    public async Task DeleteGameAsync(Guid gameId)
+    {
+        await _gate.WaitAsync();
+        try
+        {
+            await _gameRepository.DeleteAsync(gameId);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
 
     public async Task<GameDto> RollDiceAsync(Guid gameId, int playerIndex)
     {
-        var game = await LoadGameAsync(gameId);
-        EnsureActingPlayer(game, playerIndex);
+        await _gate.WaitAsync();
+        try
+        {
+            var game = await LoadGameAsync(gameId);
+            EnsureActingPlayer(game, playerIndex);
 
-        game.Roll();
+            game.Roll();
 
-        await _gameRepository.SaveAsync(game);
+            await _gameRepository.SaveAsync(game);
+            await PublishEventsAsync(game);
 
-        return ToDto(game);
+            return ToDto(game);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task<GameDto> ToggleHoldAsync(Guid gameId, int playerIndex, int dieIndex)
     {
-        var game = await LoadGameAsync(gameId);
-        EnsureActingPlayer(game, playerIndex);
-        game.ToggleHold(dieIndex);
-        await _gameRepository.SaveAsync(game);
-        return ToDto(game);
+        await _gate.WaitAsync();
+        try
+        {
+            var game = await LoadGameAsync(gameId);
+            EnsureActingPlayer(game, playerIndex);
+            game.ToggleHold(dieIndex);
+            await _gameRepository.SaveAsync(game);
+            await PublishEventsAsync(game);
+            return ToDto(game);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task<GameDto> AnnounceAsync(Guid gameId, int playerIndex, Row row)
     {
-        var game = await LoadGameAsync(gameId);
-        EnsureActingPlayer(game, playerIndex);
-        game.Announce(row);
-        await _gameRepository.SaveAsync(game);
-        return ToDto(game);
+        await _gate.WaitAsync();
+        try
+        {
+            var game = await LoadGameAsync(gameId);
+            EnsureActingPlayer(game, playerIndex);
+            game.Announce(row);
+            await _gameRepository.SaveAsync(game);
+            await PublishEventsAsync(game);
+            return ToDto(game);
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task<GameDto> WriteScoreAsync(Guid gameId, int playerIndex, Column column, Row row)
     {
-        var game = await LoadGameAsync(gameId);
-        EnsureActingPlayer(game, playerIndex);
+        await _gate.WaitAsync();
+        try
+        {
+            var game = await LoadGameAsync(gameId);
+            EnsureActingPlayer(game, playerIndex);
 
-        var player = game.Players[playerIndex];
-        game.WriteScore(column, row);
+            var player = game.Players[playerIndex];
+            game.WriteScore(column, row);
 
-        var score = player.Scoresheet.GetCell(column, row) ?? 0;
-        await _analytics.TrackColumnUsageAsync(column, row, score);
-        await _gameRepository.SaveAsync(game);
-        await HandleCompletedGameAsync(game);
+            var score = player.Scoresheet.GetCell(column, row) ?? 0;
+            await _analytics.TrackColumnUsageAsync(column, row, score);
+            await _gameRepository.SaveAsync(game);
+            await PublishEventsAsync(game);
+            await HandleCompletedGameAsync(game);
 
-        return ToDto(game);
+            return ToDto(game);
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private async Task PublishEventsAsync(YambGame game)
+    {
+        var events = game.DomainEvents;
+        if (events.Count == 0) return;
+
+        try
+        {
+            await _publisher.PublishAsync(events);
+        }
+        catch (Exception ex)
+        {
+            // Telemetry must never prevent a successfully saved move.
+            _logger.LogWarning(ex, "Could not publish domain events for game {GameId}.", game.Id);
+        }
+        finally
+        {
+            game.ClearDomainEvents();
+        }
     }
 
     private async Task HandleCompletedGameAsync(YambGame game)
     {
-        if (!game.IsGameOver) return;
+        if (!game.IsGameOver || game.CompletionRecorded) return;
 
-        var finalScores = game.Players
-            .Select(p => new PlayerScoreDto(p.Name, p.Scoresheet.FinalScore ?? 0))
-            .ToList();
-        await _analytics.TrackGameCompletedAsync(game.Mode, finalScores);
+        game.MarkCompletionRecorded();
+        await _gameRepository.SaveAsync(game);
 
-        var leaderboardScores = game.Mode == GameMode.VersusComputer
-            ? finalScores.Take(1).ToList()
-            : finalScores;
-
-        bool highScore = false;
-        foreach (var player in leaderboardScores)
+        // Completion is already persisted. A failing analytics or leaderboard
+        // backend must not turn a finished game into an UI error.
+        try
         {
-            if (await _leaderboardService.SubmitScoreAsync(player.Name, player.Score))
-                highScore = true;
-        }
+            var finalScores = game.Players
+                .Select(p => new PlayerScoreDto(p.Name, p.Scoresheet.FinalScore ?? 0))
+                .ToList();
+            await _analytics.TrackGameCompletedAsync(game.Mode, finalScores);
 
-        if (highScore)
-        {
-            var bestScore = leaderboardScores.Max(s => s.Score);
-            await _analytics.TrackHighScoreAchievedAsync(
-                bestScore, string.Join(", ", leaderboardScores.Select(s => s.Name)));
-        }
+            var leaderboardScores = game.Mode == GameMode.VersusComputer
+                ? finalScores.Take(1).ToList()
+                : finalScores;
 
-        if (game.Mode == GameMode.VersusComputer && game.Players.Count > 1)
-        {
-            int human = game.Players[0].Scoresheet.FinalScore ?? 0;
-            int bot = game.Players[1].Scoresheet.FinalScore ?? 0;
-            double outcome = bot > human ? 0.2 : bot < human ? -0.2 : 0;
-            double reward = Math.Clamp((bot - human) / 120.0 + outcome, -1, 1);
-            try
+            bool highScore = false;
+            foreach (var player in leaderboardScores)
             {
+                if (await _leaderboardService.SubmitScoreAsync(player.Name, player.Score))
+                    highScore = true;
+            }
+
+            if (highScore)
+            {
+                var bestScore = leaderboardScores.Max(s => s.Score);
+                await _analytics.TrackHighScoreAchievedAsync(
+                    bestScore, string.Join(", ", leaderboardScores.Select(s => s.Name)));
+            }
+
+            if (game.Mode == GameMode.VersusComputer && game.Players.Count > 1)
+            {
+                int human = game.Players[0].Scoresheet.FinalScore ?? 0;
+                int bot = game.Players[1].Scoresheet.FinalScore ?? 0;
+                double outcome = bot > human ? 0.2 : bot < human ? -0.2 : 0;
+                double reward = Math.Clamp((bot - human) / 120.0 + outcome, -1, 1);
                 await _experience.CompleteGameAsync(game.Id, reward);
             }
-            catch
-            {
-            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not finalize completed game {GameId}.", game.Id);
         }
     }
 
@@ -195,7 +277,7 @@ public sealed class GameService : IGameService
         var game = await LoadGameAsync(gameId);
         EnsureActingPlayer(game, playerIndex);
 
-        if (game.RollNumber == 0 || game.AnnouncedRow.HasValue ||
+        if (game.Phase != RollPhase.AfterFirstRoll || game.AnnouncedRow.HasValue ||
             !game.Columns.Contains(Column.Announcement))
             return Array.Empty<AvailableMoveDto>();
 
@@ -238,7 +320,12 @@ public sealed class GameService : IGameService
         game.AnnouncedRow,
         game.AllDiceThrownThisRoll,
         game.IsGameOver,
-        game.GetResult());
+        game.GetResult())
+    {
+        Phase = game.Phase,
+        MaxRollsPerTurn = game.Rules.MaxRollsPerTurn,
+        ScoringDiceCount = game.Rules.ScoringDiceCount
+    };
 
     private static ScoresheetDto ToSheetDto(Scoresheet sheet)
     {

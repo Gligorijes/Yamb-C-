@@ -10,6 +10,7 @@ public sealed class LeaderboardService : ILeaderboardService
 {
     private readonly ILeaderboardRepository _repository;
     private readonly LeaderboardOptions _options;
+    private static readonly SemaphoreSlim SubmitGate = new(1, 1);
 
     public LeaderboardService(ILeaderboardRepository repository, IOptions<LeaderboardOptions> options)
     {
@@ -34,14 +35,22 @@ public sealed class LeaderboardService : ILeaderboardService
         if (string.IsNullOrWhiteSpace(participants))
             throw new ArgumentException("Participants cannot be empty.", nameof(participants));
 
-        if (!await _repository.QualifiesAsync(score, _options.MaxEntries)) return false;
+        await SubmitGate.WaitAsync();
+        try
+        {
+            if (!await _repository.QualifiesAsync(score, _options.MaxEntries)) return false;
 
-        var trimmed = participants.Trim();
-        if (trimmed.Length > 50) trimmed = trimmed[..50];
+            var trimmed = participants.Trim();
+            if (trimmed.Length > 50) trimmed = trimmed[..50];
 
-        await _repository.AddAsync(new LeaderboardEntry(Guid.NewGuid(), trimmed, score, DateTime.UtcNow));
-        await _repository.TrimToAsync(_options.MaxEntries);
-        return true;
+            await _repository.AddAsync(new LeaderboardEntry(Guid.NewGuid(), trimmed, score, DateTime.UtcNow));
+            await _repository.TrimToAsync(_options.MaxEntries);
+            return true;
+        }
+        finally
+        {
+            SubmitGate.Release();
+        }
     }
 
     public Task ClearScoresAsync() => _repository.ClearAsync();

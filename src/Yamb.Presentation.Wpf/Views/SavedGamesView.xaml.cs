@@ -40,7 +40,7 @@ public partial class SavedGamesView : UserControl
             var games = await _gameService.ListGamesAsync();
             Render(games);
         }
-        catch (Exception ex) when (ex is DomainException or GameException)
+        catch (Exception ex)
         {
             MessageBox.Show(Window.GetWindow(this), ErrorText.From(ex), Localization.Text("L.App.ErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -253,7 +253,7 @@ public partial class SavedGamesView : UserControl
             await _gameService.DeleteGameAsync(gameId);
             await LoadAsync();
         }
-        catch (Exception ex) when (ex is DomainException or GameException)
+        catch (Exception ex)
         {
             MessageBox.Show(Window.GetWindow(this), ErrorText.From(ex), Localization.Text("L.App.ErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }

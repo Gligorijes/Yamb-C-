@@ -26,6 +26,9 @@ public sealed class YambGame
     public Row? DirectedRow => GetDirectedRow();
     public bool ObligatoryUnlocked => IsObligatoryUnlocked();
     public bool IsGameOver => Players.All(p => p.Scoresheet.IsComplete);
+    public bool CompletionRecorded { get; private set; }
+
+    public void MarkCompletionRecorded() => CompletionRecorded = true;
 
     private readonly ScoringEngine _engine;
     private readonly Random _rng;
@@ -114,6 +117,9 @@ public sealed class YambGame
 
     public void WriteScore(Column column, Row row)
     {
+        if (IsGameOver)
+            throw new DomainException("The game is already over.");
+
         if (RollNumber == 0)
             throw new DomainException("You must roll at least once before writing a score.");
 
@@ -144,6 +150,7 @@ public sealed class YambGame
 
         int writingPlayerIndex = CurrentPlayerIndex;
         CurrentPlayer.Scoresheet.WriteScore(column, row, score);
+        _domainEvents.Add(new CellFilledEvent(column, row, score, DateTime.UtcNow));
 
         if (column == Column.Announcement)
         {
@@ -238,11 +245,16 @@ public sealed class YambGame
         Columns,
         LastAnnouncementRow,
         LastAnnouncementPlayerIndex,
-        Rules.DiceCount);
+        Rules.DiceCount,
+        CompletionRecorded);
 
     public static YambGame FromSnapshot(GameSnapshot snapshot, GameRuleset? rules = null, Random? rng = null)
     {
         if (snapshot is null) throw new ArgumentNullException(nameof(snapshot));
+        if (snapshot.Players is null || snapshot.Players.Count == 0)
+            throw new DomainException("Saved game has no players.");
+        if (!Enum.IsDefined(snapshot.Mode))
+            throw new DomainException("Saved game has an invalid mode.");
 
         var ruleset = rules ?? GameRuleset.Default;
         var diceCount = Math.Clamp(snapshot.DiceCount, 5, 6);
@@ -255,30 +267,59 @@ public sealed class YambGame
             };
         }
 
-        var activeColumns = snapshot.Columns is { Count: > 0 }
-            ? snapshot.Columns.Distinct().ToList()
-            : snapshot.Players
-                .SelectMany(player => player.Cells)
-                .Select(cell => cell.Column)
-                .Distinct()
-                .ToList();
+        var activeColumns = (snapshot.Columns is { Count: > 0 }
+            ? snapshot.Columns
+            : snapshot.Players.SelectMany(player => player.Cells).Select(cell => cell.Column))
+            .Where(column => Enum.IsDefined(column))
+            .Distinct()
+            .ToList();
 
         if (activeColumns.Count == 0)
             activeColumns = SheetDefinitions.DefaultColumns.ToList();
 
         var players = snapshot.Players
-            .Select(ps => Player.Restore(ps.Name, Scoresheet.Restore(ruleset, ps.Cells, activeColumns)))
+            .Select(ps => Player.Restore(
+                ps.Name,
+                Scoresheet.Restore(ruleset, ps.Cells ?? Array.Empty<CellSnapshot>(), activeColumns)))
             .ToList();
+
+        int rollNumber = Math.Clamp(snapshot.RollNumber, 0, ruleset.MaxRollsPerTurn);
+
+        Row? announcedRow = rollNumber > 0 && snapshot.AnnouncedRow.HasValue &&
+                            Enum.IsDefined(snapshot.AnnouncedRow.Value)
+            ? snapshot.AnnouncedRow
+            : null;
+
+        Row? lastAnnouncementRow = snapshot.LastAnnouncementRow.HasValue &&
+                                   Enum.IsDefined(snapshot.LastAnnouncementRow.Value)
+            ? snapshot.LastAnnouncementRow
+            : null;
+
+        int? lastAnnouncementPlayerIndex =
+            snapshot.LastAnnouncementPlayerIndex is int announcer &&
+            announcer >= 0 && announcer < players.Count
+                ? announcer
+                : null;
+
+        var dice = snapshot.Dice is null
+            ? new List<Die>()
+            : snapshot.Dice
+                .Where(die => die is not null && die.Value >= 1 && die.Value <= 6)
+                .Take(ruleset.DiceCount)
+                .Select(die => new Die(die.Value, rollNumber > 0 && die.IsHeld))
+                .ToList();
+        while (dice.Count < ruleset.DiceCount) dice.Add(new Die(1));
 
         return new YambGame(snapshot.Mode, players, ruleset, rng, snapshot.Id, activeColumns)
         {
             CurrentPlayerIndex = Math.Clamp(snapshot.CurrentPlayerIndex, 0, players.Count - 1),
-            CurrentDice = new DiceSet(snapshot.Dice),
-            RollNumber = snapshot.RollNumber,
-            AnnouncedRow = snapshot.AnnouncedRow,
-            LastAnnouncementRow = snapshot.LastAnnouncementRow,
-            LastAnnouncementPlayerIndex = snapshot.LastAnnouncementPlayerIndex,
-            AllDiceThrownThisRoll = snapshot.AllDiceThrownThisRoll
+            CurrentDice = new DiceSet(dice),
+            RollNumber = rollNumber,
+            AnnouncedRow = announcedRow,
+            LastAnnouncementRow = lastAnnouncementRow,
+            LastAnnouncementPlayerIndex = lastAnnouncementPlayerIndex,
+            AllDiceThrownThisRoll = rollNumber > 0 && snapshot.AllDiceThrownThisRoll,
+            CompletionRecorded = snapshot.CompletionRecorded
         };
     }
 }

@@ -7,6 +7,7 @@ using Yamb.Application.Options;
 using Yamb.Application.Services;
 using Yamb.Domain.Aggregates;
 using Yamb.Domain.Enums;
+using Yamb.Domain.Events;
 using Yamb.Domain.Exceptions;
 using Yamb.Domain.Rules;
 using Yamb.Domain.Snapshots;
@@ -18,6 +19,7 @@ public class GameServiceTests
 {
     private readonly FakeGameRepository _gameRepository = new();
     private readonly FakeLeaderboardRepository _leaderboardRepository = new();
+    private readonly FakeDomainEventPublisher _publisher = new();
     private readonly GameService _service;
 
     public GameServiceTests()
@@ -25,7 +27,12 @@ public class GameServiceTests
         var leaderboard = new LeaderboardService(
             _leaderboardRepository,
             Microsoft.Extensions.Options.Options.Create(new LeaderboardOptions { MaxEntries = 10 }));
-        _service = new GameService(_gameRepository, leaderboard, new NoOpAnalyticsService(), GameRuleset.Default);
+        _service = new GameService(
+            _gameRepository,
+            leaderboard,
+            new NoOpAnalyticsService(),
+            GameRuleset.Default,
+            publisher: _publisher);
     }
 
     private static StartGameCommand SinglePlayerCommand(string name = "Ana") =>
@@ -89,6 +96,19 @@ public class GameServiceTests
         moves.Should().NotContain(m => m.Column == Column.Obligatory);
         moves.Should().Contain(m => m.Column == Column.Free && m.Row == Row.Yamb);
         moves.Should().OnlyContain(m => game.Columns.Contains(m.Column));
+    }
+
+    [Fact]
+    public async Task GetAnnouncementCandidates_AfterSecondRoll_ReturnsEmpty()
+    {
+        var game = await _service.StartGameAsync(
+            new StartGameCommand(GameMode.SinglePlayer, new[] { "Ana" }, SheetVariant.Six));
+        await _service.RollDiceAsync(game.Id, 0);
+        await _service.RollDiceAsync(game.Id, 0);
+
+        var candidates = await _service.GetAnnouncementCandidatesAsync(game.Id, 0);
+
+        candidates.Should().BeEmpty();
     }
 
     [Fact]
@@ -232,6 +252,37 @@ public class GameServiceTests
         dto.IsGameOver.Should().BeTrue();
         _leaderboardRepository.Entries.Should().ContainSingle()
             .Which.Participants.Should().Be("P1");
+    }
+
+    [Fact]
+    public async Task WriteScore_PublishesDomainEventsAndClearsThem()
+    {
+        var gameId = Guid.NewGuid();
+        var cells = AllCellsZero().Where(c => !(c.Column == Column.Downward && c.Row == Row.Ones)).ToList();
+        await _gameRepository.SaveAsync(BuildRestoredGame(gameId, GameMode.SinglePlayer, "P1", cells));
+
+        await _service.WriteScoreAsync(gameId, 0, Column.Downward, Row.Ones);
+
+        _publisher.Batches.Should().ContainSingle();
+        _publisher.Batches[0].Should().HaveCount(2);
+        _publisher.Batches[0].Should().ContainSingle(e => e is CellFilledEvent);
+        _publisher.Batches[0].Should().ContainSingle(e => e is GameCompletedEvent);
+        var stored = await _gameRepository.GetByIdAsync(gameId);
+        stored!.DomainEvents.Should().BeEmpty();
+    }
+
+    [Fact]
+    public async Task WriteScore_AfterGameOver_DoesNotDuplicateLeaderboardEntry()
+    {
+        var gameId = Guid.NewGuid();
+        var cells = AllCellsZero().Where(c => !(c.Column == Column.Downward && c.Row == Row.Ones)).ToList();
+        await _gameRepository.SaveAsync(BuildRestoredGame(gameId, GameMode.SinglePlayer, "P1", cells));
+
+        await _service.WriteScoreAsync(gameId, 0, Column.Downward, Row.Ones);
+
+        var act = () => _service.WriteScoreAsync(gameId, 0, Column.Downward, Row.Ones);
+        await act.Should().ThrowAsync<DomainException>();
+        _leaderboardRepository.Entries.Should().ContainSingle();
     }
 
     [Fact]

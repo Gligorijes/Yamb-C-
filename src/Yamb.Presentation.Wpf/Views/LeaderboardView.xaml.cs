@@ -36,7 +36,7 @@ public partial class LeaderboardView : UserControl
             var entries = await _leaderboardService.GetTopScoresAsync();
             Render(entries);
         }
-        catch (Exception ex) when (ex is DomainException or GameException)
+        catch (Exception ex)
         {
             MessageBox.Show(Window.GetWindow(this), ErrorText.From(ex), Localization.Text("L.App.ErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -176,7 +176,7 @@ public partial class LeaderboardView : UserControl
             await _leaderboardService.ClearScoresAsync();
             await LoadAsync();
         }
-        catch (Exception ex) when (ex is DomainException or GameException)
+        catch (Exception ex)
         {
             MessageBox.Show(Window.GetWindow(this), ErrorText.From(ex), Localization.Text("L.App.ErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }

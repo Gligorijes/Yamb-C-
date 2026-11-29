@@ -19,4 +19,5 @@ public sealed record GameSnapshot(
     IReadOnlyList<Column>? Columns = null,
     Row? LastAnnouncementRow = null,
     int? LastAnnouncementPlayerIndex = null,
-    int DiceCount = 6);
+    int DiceCount = 6,
+    bool CompletionRecorded = false);

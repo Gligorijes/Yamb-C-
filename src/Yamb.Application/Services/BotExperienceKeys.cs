@@ -20,10 +20,11 @@ public static class BotExperienceKeys
         double fill = sheet.TotalCells == 0 ? 0 : (double)filled / sheet.TotalCells;
         int fillBucket = Bucket(fill, 1, 10);
 
-        var columnFill = string.Join('.', game.Columns.Select(column =>
-            sheet.Cells.TryGetValue(column, out var cells)
-                ? Bucket(cells.Values.Count(value => value.HasValue), Enum.GetValues<Row>().Length, 4)
-                : 0));
+        string ownRows = string.Join('.', game.Columns.Select(column => RowMask(sheet, column)));
+        string opponentRows = game.Players.Count > 1
+            ? string.Join('.', game.Columns.Select(column =>
+                RowMask(game.Players[1 - game.CurrentPlayerIndex].Scoresheet, column)))
+            : "-";
 
         int upper = 0;
         foreach (var cells in sheet.Cells.Values)
@@ -43,7 +44,7 @@ public static class BotExperienceKeys
             _ => "N"
         };
 
-        var raw = new StringBuilder("v3|");
+        var raw = new StringBuilder("v4|");
         raw.Append(string.Join(',', game.Columns)).Append('|');
         raw.Append(game.Dice.Dice.Count).Append('|');
         raw.Append(game.RollNumber).Append('|');
@@ -53,7 +54,7 @@ public static class BotExperienceKeys
         raw.Append(totalDice).Append('.').Append(maxCount).Append('.').Append(maxFace).Append('.').Append(distinct).Append('|');
         raw.Append(upperBucket).Append('|');
         raw.Append(spreadBucket).Append('|');
-        raw.Append(columnFill);
+        raw.Append(ownRows).Append('|').Append(opponentRows);
 
         return Hash(raw.ToString());
     }
@@ -71,6 +72,19 @@ public static class BotExperienceKeys
 
     private static int Bucket(double value, double maximum, int buckets) =>
         Math.Clamp((int)Math.Floor(value / Math.Max(maximum, 1.0) * buckets), 0, buckets - 1);
+
+    private static string RowMask(ScoresheetDto sheet, Column column)
+    {
+        int mask = 0;
+        if (sheet.Cells.TryGetValue(column, out var cells))
+        {
+            foreach (var row in Enum.GetValues<Row>())
+                if (cells.TryGetValue(row, out var value) && value.HasValue)
+                    mask |= 1 << (int)row;
+        }
+
+        return mask.ToString("x");
+    }
 
     private static int? FindFilled(ScoresheetDto sheet, Row row)
     {

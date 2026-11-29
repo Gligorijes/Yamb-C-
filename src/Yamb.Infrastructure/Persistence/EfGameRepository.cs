@@ -1,6 +1,9 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Yamb.Application.DTOs;
+using Yamb.Application.Exceptions;
 using Yamb.Application.Interfaces;
 using Yamb.Domain.Aggregates;
 using Yamb.Domain.Exceptions;
@@ -13,11 +16,16 @@ public sealed class EfGameRepository : IGameRepository
 {
     private readonly YambDbContext _db;
     private readonly GameRuleset _rules;
+    private readonly ILogger<EfGameRepository> _logger;
 
-    public EfGameRepository(YambDbContext db, GameRuleset rules)
+    public EfGameRepository(
+        YambDbContext db,
+        GameRuleset rules,
+        ILogger<EfGameRepository>? logger = null)
     {
         _db = db;
         _rules = rules;
+        _logger = logger ?? NullLogger<EfGameRepository>.Instance;
     }
 
     public async Task<YambGame?> GetByIdAsync(Guid id)
@@ -25,8 +33,16 @@ public sealed class EfGameRepository : IGameRepository
         var entity = await _db.SavedGames.AsNoTracking().FirstOrDefaultAsync(g => g.Id == id);
         if (entity is null) return null;
 
-        var snapshot = JsonSerializer.Deserialize<GameSnapshot>(entity.SnapshotJson);
-        return snapshot is null ? null : YambGame.FromSnapshot(snapshot, _rules);
+        try
+        {
+            var snapshot = JsonSerializer.Deserialize<GameSnapshot>(entity.SnapshotJson);
+            return snapshot is null ? null : YambGame.FromSnapshot(snapshot, _rules);
+        }
+        catch (Exception ex) when (ex is JsonException or DomainException or ArgumentException or InvalidOperationException)
+        {
+            _logger.LogWarning(ex, "Saved game {GameId} could not be restored.", id);
+            throw new GameException("This saved game is damaged and cannot be loaded.", ex);
+        }
     }
 
     public async Task SaveAsync(YambGame game)
@@ -85,6 +101,7 @@ public sealed class EfGameRepository : IGameRepository
             }
             catch (Exception ex) when (ex is JsonException or DomainException or ArgumentException or InvalidOperationException)
             {
+                _logger.LogWarning(ex, "Skipping unreadable saved game summary.");
             }
         }
 

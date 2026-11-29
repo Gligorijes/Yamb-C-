@@ -130,9 +130,12 @@ public sealed class Scoresheet
         IReadOnlyList<Column>? columns = null)
     {
         var snapshotCells = cells.ToList();
-        var activeColumns = columns is { Count: > 0 }
-            ? columns.Distinct().ToList()
-            : snapshotCells.Select(cell => cell.Column).Distinct().ToList();
+        var activeColumns = (columns is { Count: > 0 }
+            ? columns
+            : snapshotCells.Select(cell => cell.Column))
+            .Where(column => Enum.IsDefined(column))
+            .Distinct()
+            .ToList();
 
         if (activeColumns.Count == 0)
             activeColumns = SheetDefinitions.DefaultColumns.ToList();
@@ -141,11 +144,12 @@ public sealed class Scoresheet
         var scoring = new ScoringEngine(rules);
         foreach (var cell in snapshotCells)
         {
+            if (!Enum.IsDefined(cell.Column) || !Enum.IsDefined(cell.Row)) continue;
             if (sheet._cells.TryGetValue(cell.Column, out var rowCells) &&
                 rowCells.ContainsKey(cell.Row))
             {
                 int? value = cell.Value;
-                if (value.HasValue && cell.Row is >= Row.Ones and <= Row.Sixes)
+                if (value.HasValue)
                     value = Math.Clamp(value.Value, 0, scoring.GetMaximum(cell.Row));
                 rowCells[cell.Row] = new ScoreCell(value);
             }

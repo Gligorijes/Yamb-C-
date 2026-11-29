@@ -6,6 +6,8 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  schedule:
+    - cron: '0 3 * * 1'
 
 jobs:
   build-and-test:
@@ -26,5 +28,53 @@ jobs:
       - name: Build
         run: dotnet build YambGame.sln -c Release --no-restore
 
-      - name: Test
-        run: dotnet test YambGame.sln -c Release --no-build --logger "console;verbosity=normal"
+      - name: Test with coverage
+        run: dotnet test YambGame.sln -c Release --no-build --collect:"XPlat Code Coverage;Format=cobertura" --results-directory coverage --logger "console;verbosity=normal"
+
+      - name: Coverage gate (80% lines)
+        shell: pwsh
+        run: .\tools\check-coverage.ps1 -MinimumLineCoverage 80
+
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-reports
+          path: coverage/**/coverage.cobertura.xml
+
+      - name: WPF end-to-end smoke test
+        shell: pwsh
+        run: .\tools\wpf-e2e-test.ps1
+
+  mutation-testing:
+    # Mutation runs are slow, so they run weekly and on manual dispatch.
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore
+        run: dotnet restore YambGame.sln
+
+      - name: Build
+        run: dotnet build YambGame.sln -c Release --no-restore
+
+      - name: Install Stryker.NET
+        run: dotnet tool install --global dotnet-stryker --version 4.8.1
+
+      - name: Mutation test domain
+        run: dotnet stryker --config-file stryker-config.json
+
+      - name: Upload mutation report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mutation-report
+          path: StrykerOutput/**/*

@@ -160,13 +160,10 @@ function Check([string]$label, [bool]$ok) {
     }
 }
 
-$dataDir = Join-Path $env:LOCALAPPDATA 'Yamb'
-$backupDir = $null
-if (Test-Path $dataDir) {
-    $backupDir = Join-Path $env:TEMP ("yamb-e2e-backup-" + [Guid]::NewGuid().ToString('N'))
-    Copy-Item -LiteralPath $dataDir -Destination $backupDir -Recurse -Force
-    Remove-Item -Recurse -Force $dataDir
-}
+$previousDataDirEnv = $env:YAMB_DATA_DIR
+$dataDir = Join-Path $env:TEMP ("yamb-e2e-data-" + [Guid]::NewGuid().ToString('N'))
+New-Item -ItemType Directory -Force -Path $dataDir | Out-Null
+$env:YAMB_DATA_DIR = $dataDir
 
 $p = Start-Process -FilePath $exe -PassThru
 $passed = $false
@@ -316,7 +313,8 @@ try {
     $fsHeight = $duringFs.Bottom - $duringFs.Top
     Check 'fullscreen expands window' ($fsWidth -ge ($screen.Width - 40) -and $fsHeight -ge ($screen.Height - 40))
     $cellDuring = (Find-ById $mainEl 'Cell_0_Downward_Ones').Current.BoundingRectangle.Width
-    Check 'sheet stays within scale cap in fullscreen' ($cellDuring -le ($cellBefore * 1.2) -and $cellDuring -gt 40)
+    # GameView caps sheet scaling at 1.3x its natural size.
+    Check 'sheet stays within 1.3x scale cap in fullscreen' ($cellDuring -le ($cellBefore * 1.35) -and $cellDuring -gt 40)
     Invoke-ById $mainEl 'WindowFullscreen'
     Start-Sleep -Milliseconds 1200
     $afterFs = New-Object RECT
@@ -623,12 +621,8 @@ try {
     if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force }
     Start-Sleep -Milliseconds 500
 
-    if ($backupDir -and (Test-Path $backupDir)) {
-        if (Test-Path $dataDir) { Remove-Item -Recurse -Force $dataDir -ErrorAction SilentlyContinue }
-        Copy-Item -LiteralPath $backupDir -Destination $dataDir -Recurse -Force
-        Remove-Item -Recurse -Force $backupDir -ErrorAction SilentlyContinue
-        Write-Host "Restored user data from $backupDir" -ForegroundColor DarkGray
-    } elseif ($passed -and $env:YAMB_E2E_CLEANUP -ne '0' -and (Test-Path $dataDir)) {
+    $env:YAMB_DATA_DIR = $previousDataDirEnv
+    if ($env:YAMB_E2E_CLEANUP -ne '0' -and (Test-Path $dataDir)) {
         Remove-Item -Recurse -Force $dataDir -ErrorAction SilentlyContinue
     }
 }

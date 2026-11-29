@@ -6,14 +6,16 @@ A modern Windows implementation of the Balkan dice game **Yamb**, built with .NE
 
 ![Yamb game view](docs/screenshots/06-game-light.png)
 
+The application icon is a five-pip die on a dark rounded tile; sources are kept in `ikonice(folder za sad)` and packaged from `src/Yamb.Presentation.Wpf/Assets`.
+
 ## Features
 
 - Single-player, local two-player and play-against-bot games with fast strategic dice holding, announcement decisions, maximum-column targeting, upper-section bonus planning, early straight locking, Max–Min optimization and a visible bot-thinking indicator.
-- Adaptive bot training that generalizes similar positions, learns when to finish a turn and gains confidence as more games are completed against it.
+- Bot opponent with persistent local experience that biases repeated decisions as more games are completed against it.
 - Smooth high-refresh-rate animations with a configurable 24–999 FPS slider, reduced roll dead time and fewer redundant UI rebuilds.
 - 4 to 10 score columns, with 5 or 6 dice.
-- Automatic and manual scoring modes.
-- Manual announcement confirmation after the third roll.
+- Live score totals with an option to hide them until the game ends.
+- Manual announcement confirmation right after the first roll of a turn.
 - Saved-game chooser with player summaries, progress, continue and delete actions.
 - Local top-50 leaderboard with a separate entry for each player.
 - Six themes: Dark, Light, Midnight, Emerald, Sunset and Rose.
@@ -58,7 +60,7 @@ The solution follows a Clean Architecture layout:
 - `Yamb.Domain` - game rules, scoring and domain model.
 - `Yamb.Application` - use cases, DTOs and service interfaces.
 - `Yamb.Infrastructure` - SQLite persistence with EF Core.
-- `Yamb.Presentation` - presentation contracts.
+- `Yamb.Presentation` - console front end.
 - `Yamb.Presentation.Wpf` - WPF desktop application.
 - `tests` - domain, application and infrastructure tests.
 
@@ -74,13 +76,26 @@ dotnet build YambGame.sln -c Release
 dotnet run --project src/Yamb.Presentation.Wpf/Yamb.Presentation.Wpf.csproj -c Release
 ```
 
+The console front end is available too:
+
+```powershell
+dotnet run --project src/Yamb.Presentation/Yamb.Presentation.csproj -c Release
+```
+
 ## Tests
 
 ```powershell
 dotnet test YambGame.sln -c Release
 ```
 
-The GitHub Actions workflow runs the same build and test commands on `windows-latest`.
+To collect coverage and enforce the 80% line gate locally:
+
+```powershell
+dotnet test YambGame.sln -c Release --collect:"XPlat Code Coverage;Format=cobertura" --results-directory coverage
+powershell -ExecutionPolicy Bypass -File tools/check-coverage.ps1
+```
+
+CI runs the same build, test and coverage gate on `windows-latest`. Mutation testing with Stryker.NET (`stryker-config.json`) runs weekly and on manual workflow dispatch, with a 60% break threshold.
 
 ## Development tools
 
@@ -91,13 +106,14 @@ powershell -ExecutionPolicy Bypass -File tools/wpf-e2e-test.ps1
 powershell -ExecutionPolicy Bypass -File tools/wpf-screenshots.ps1
 ```
 
-- `wpf-e2e-test.ps1` drives the real WPF app through UI Automation and checks the main flows. It temporarily backs up and then restores `%LOCALAPPDATA%\Yamb`.
+- `wpf-e2e-test.ps1` drives the real WPF app through UI Automation and checks the main flows. It runs against an isolated temporary data directory via `YAMB_DATA_DIR`, so your real saved games are never touched. Set `YAMB_E2E_CLEANUP=0` to keep the temporary data for debugging.
 - `wpf-screenshots.ps1` regenerates the images in `docs/screenshots`, also restoring local data afterwards.
 - `wpf-visual-check.ps1` captures diagnostic screenshots and colour metrics for theme checks.
+- `check-coverage.ps1` aggregates all Cobertura reports and fails below the configured line-coverage threshold.
 
 ## Local data
 
-Saved games, settings and the leaderboard are stored locally in:
+Saved games, settings, the leaderboard and best-effort local telemetry (`analytics.jsonl`, `domain-events.jsonl`) are stored in:
 
 ```text
 %LOCALAPPDATA%\Yamb

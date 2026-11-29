@@ -21,11 +21,22 @@ public static class WpfSettings
     public const int MinAnimationFps = 24;
     public const int MaxAnimationFps = 999;
     public const int DefaultAnimationFps = 165;
+    public const string DataDirectoryEnvironmentVariable = "YAMB_DATA_DIR";
 
-    private static readonly string FilePath = Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-        "Yamb",
-        "settings.json");
+    public static string DataDirectory
+    {
+        get
+        {
+            string? overridePath = Environment.GetEnvironmentVariable(DataDirectoryEnvironmentVariable);
+            return !string.IsNullOrWhiteSpace(overridePath)
+                ? overridePath
+                : Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    "Yamb");
+        }
+    }
+
+    private static readonly string FilePath = Path.Combine(DataDirectory, "settings.json");
 
     public static DiceFaceStyle FaceStyle { get; set; } = DiceFaceStyle.Pips;
 
@@ -106,7 +117,7 @@ public static class WpfSettings
             if (tempPath is not null && File.Exists(tempPath))
             {
                 try { File.Delete(tempPath); }
-                catch (IOException) { }
+                catch (IOException cleanupEx) { LastError = cleanupEx.Message; }
             }
 
             return false;

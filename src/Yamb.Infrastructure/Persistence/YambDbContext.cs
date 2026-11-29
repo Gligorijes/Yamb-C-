@@ -11,6 +11,12 @@ public class LeaderboardEntryEntity
     public DateTime AchievedAt { get; set; }
 }
 
+public class SchemaMetadataEntity
+{
+    public int Id { get; set; }
+    public int Version { get; set; }
+}
+
 public class SavedGameEntity
 {
     public Guid Id { get; set; }
@@ -25,6 +31,8 @@ public class YambDbContext : DbContext
     public DbSet<LeaderboardEntryEntity> LeaderboardEntries => Set<LeaderboardEntryEntity>();
 
     public DbSet<SavedGameEntity> SavedGames => Set<SavedGameEntity>();
+
+    public DbSet<SchemaMetadataEntity> SchemaMetadata => Set<SchemaMetadataEntity>();
 
     public YambDbContext(DbContextOptions<YambDbContext> options) : base(options)
     {
@@ -48,6 +56,13 @@ public class YambDbContext : DbContext
             entity.Property(e => e.SnapshotJson).IsRequired();
             entity.Property(e => e.PlayerNames).HasMaxLength(200).IsRequired();
             entity.Property(e => e.SavedAt).IsRequired();
+        });
+
+        modelBuilder.Entity<SchemaMetadataEntity>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Version).IsRequired();
+            entity.ToTable("SchemaMetadata");
         });
     }
 }

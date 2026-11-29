@@ -9,6 +9,11 @@ var configuration = new ConfigurationBuilder()
     .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false)
     .Build();
 
+string? dataDir = Environment.GetEnvironmentVariable(
+    InfrastructureDataPaths.DataDirectoryEnvironmentVariable);
+if (!string.IsNullOrWhiteSpace(dataDir))
+    configuration["ConnectionStrings:YambDb"] = $"Data Source={Path.Combine(dataDir, "yamb.db")}";
+
 var services = new ServiceCollection();
 services.AddYambApplication();
 services.AddYambInfrastructure(configuration);

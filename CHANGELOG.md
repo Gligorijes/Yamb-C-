@@ -1,5 +1,22 @@
 # Istorija verzija / Build history
 
+## [Unreleased]
+- Ispravljena je greška u pomoći: teorijski maksimum za Ful je 58, ne 48, i pravilo Ručne kolone sada tačno opisuje poslednje bacanje bez zadržanih kockica.
+- Dodat je integracioni test koji odigra celu partiju za svih šest varijanti tabele i 5/6 kockica.
+- Snimci partija se sada validiraju pri učitavanju; oštećena partija javlja jasnu poruku umesto pada.
+- Kraj igre se upisuje samo jednom u tabelu rezultata i ne može se ponovo upisati rezultat posle završetka.
+- Dodate su EF migracije i zaključavanje istovremenih izmena partije i leaderboarda.
+- FPS slider sada stvarno utiče na trajanje bacanja; broj bacanja se čita iz pravila, ne iz UI konstante.
+- E2E testovi koriste izdvojeni direktorijum podataka i sada se pokreću u CI-ju; prozor se može menjati veličine.
+- Dodati su ikona aplikacije, `LICENSE`, `CONTRIBUTING` i issue templateovi.
+- Botovo iskustvo sada razlikuje tačno popunjene redove i daje veći kredit kasnijim odlukama u partiji.
+- Analitika i domenski događaji više nisu no-op: upisuju se u lokalne JSONL datoteke, a `CellFilledEvent` se sada zaista pokreće pri upisu polja.
+- Pravi EF Core migracije zamenjuju ručni SQL runner; postojeće baze se označavaju kao bazna migracija bez gubitka podataka.
+- Konzolni front end sada koristi ista pravila i bot savetnika kao WPF: podržava sve varijante tabele, 5/6 kockica, režim protiv bota i dinamički prikaz kolona.
+- `GameView.xaml.cs` i `BotAdvisor.cs` su razbijeni na parcijalne fajlove po odgovornosti (raspored, ažuriranja, evaluacija, ishodi bacanja, plan).
+- CI ima obavezni prag pokrivenosti od 80% linija i nedeljno/ručno Stryker mutation testiranje domena.
+- Dodato je 5 novih testova za telemetriju, objavljivanje događaja i EF migracije.
+
 ## [1.0.0-alpha.11] - 2026-11-24
 - Bot učenje je profesionalizovano: sada generalizuje slične pozicije umesto tačnih snimaka table, prati broj partija po naučenoj odluci i sve više veruje iskustvu kako se igra više partija.
 - Bot sada uči i kada da završi potez, pored izbora poteza, zadržavanja kockica i najave; nagrada iz završene partije sada jače razlikuje pobedu i poraz.

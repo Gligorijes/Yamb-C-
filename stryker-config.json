@@ -1,0 +1,21 @@
+{
+  "stryker-config": {
+    "project": "src/Yamb.Domain/Yamb.Domain.csproj",
+    "test-projects": [
+      "tests/Yamb.Domain.Tests/Yamb.Domain.Tests.csproj"
+    ],
+    "mutation-level": "Standard",
+    "reporters": [
+      "console",
+      "html",
+      "json",
+      "cleartext"
+    ],
+    "thresholds": {
+      "high": 85,
+      "low": 70,
+      "break": 60
+    },
+    "concurrent-test-runners": 2
+  }
+}

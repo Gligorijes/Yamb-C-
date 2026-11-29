@@ -4,26 +4,38 @@ namespace Yamb.Presentation.Wpf;
 
 public static class BuildInfo
 {
-    public const int BuildNumber = 11;
-    public const string ReleaseDate = "2026-11-24";
+    private static readonly Assembly Assembly = typeof(BuildInfo).Assembly;
 
     public static string Version { get; } = ReadVersion();
+
+    public static int BuildNumber { get; } = ReadBuildNumber();
 
     public static string Stage =>
         Version.Contains("alpha", StringComparison.OrdinalIgnoreCase) ? "Alpha" : "Release";
 
-    public static string Display => $"{Stage} {Version} · build {BuildNumber} · {ReleaseDate}";
+    public static string Display => $"{Stage} {Version} · build {BuildNumber}";
 
     private static string ReadVersion()
     {
-        var informational = typeof(BuildInfo).Assembly
+        var informational = Assembly
             .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
             .InformationalVersion;
 
         if (string.IsNullOrWhiteSpace(informational))
-            return "1.0.0-alpha.11";
+            return Assembly.GetName().Version?.ToString() ?? "1.0.0";
 
         int metadataIndex = informational.IndexOf('+');
         return metadataIndex >= 0 ? informational[..metadataIndex] : informational;
+    }
+
+    private static int ReadBuildNumber()
+    {
+        var fileVersion = Assembly
+            .GetCustomAttribute<AssemblyFileVersionAttribute>()?
+            .Version;
+        if (string.IsNullOrWhiteSpace(fileVersion)) return 0;
+
+        var parts = fileVersion.Split('.');
+        return int.TryParse(parts.LastOrDefault(), out int revision) ? revision : 0;
     }
 }

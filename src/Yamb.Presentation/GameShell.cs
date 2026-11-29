@@ -10,11 +10,16 @@ public sealed class GameShell
 {
     private readonly IGameService _gameService;
     private readonly ILeaderboardService _leaderboardService;
+    private readonly IBotAdvisor _botAdvisor;
 
-    public GameShell(IGameService gameService, ILeaderboardService leaderboardService)
+    public GameShell(
+        IGameService gameService,
+        ILeaderboardService leaderboardService,
+        IBotAdvisor botAdvisor)
     {
         _gameService = gameService;
         _leaderboardService = leaderboardService;
+        _botAdvisor = botAdvisor;
     }
 
     public async Task RunAsync()
@@ -57,9 +62,14 @@ public sealed class GameShell
 
     private async Task StartGameFlowAsync()
     {
-        Console.WriteLine("Mode: 1) Single player  2) Two players");
+        Console.WriteLine("Mode: 1) Single player  2) Two players  3) Versus computer");
         var modeInput = Prompt("> ");
-        var mode = modeInput == "2" ? GameMode.TwoPlayer : GameMode.SinglePlayer;
+        var mode = modeInput switch
+        {
+            "2" => GameMode.TwoPlayer,
+            "3" => GameMode.VersusComputer,
+            _ => GameMode.SinglePlayer
+        };
         var playerCount = mode == GameMode.TwoPlayer ? 2 : 1;
 
         var names = new List<string>();
@@ -69,7 +79,28 @@ public sealed class GameShell
             names.Add(string.IsNullOrWhiteSpace(name) ? $"Player {i}" : name);
         }
 
-        var game = await _gameService.StartGameAsync(new StartGameCommand(mode, names));
+        Console.WriteLine("Sheet: 1) Four  2) Six  3) Seven  4) Eight  5) Nine  6) Ten  (default 3)");
+        var variantInput = Prompt("> ");
+        var variant = variantInput switch
+        {
+            "1" => SheetVariant.Four,
+            "2" => SheetVariant.Six,
+            "4" => SheetVariant.Eight,
+            "5" => SheetVariant.Nine,
+            "6" => SheetVariant.Ten,
+            _ => SheetVariant.Seven
+        };
+        if (Enum.TryParse<SheetVariant>(variantInput, true, out var parsedVariant))
+            variant = parsedVariant;
+
+        Console.WriteLine("Dice: 5 or 6 (default 6)");
+        var diceInput = Prompt("> ");
+        int diceCount = int.TryParse(diceInput, out int parsedDice) && parsedDice is 5 or 6
+            ? parsedDice
+            : 6;
+
+        var game = await _gameService.StartGameAsync(
+            new StartGameCommand(mode, names, variant, diceCount));
         Info($"Game started: {game.Id}");
         await PlayGameLoopAsync(game.Id);
     }
@@ -126,6 +157,21 @@ public sealed class GameShell
             }
 
             ConsoleRenderer.Render(game);
+
+            if (IsBotTurn(game))
+            {
+                Info($"{game.Players[game.CurrentPlayerIndex].Name} is thinking...");
+                try
+                {
+                    await RunBotTurnAsync(gameId);
+                }
+                catch (Exception ex) when (ex is DomainException or GameException)
+                {
+                    Error(ex.Message);
+                }
+                continue;
+            }
+
             var command = Prompt($"{game.Players[game.CurrentPlayerIndex].Name}> ");
             if (command is null) return;
 
@@ -137,6 +183,55 @@ public sealed class GameShell
             {
                 Error(ex.Message);
             }
+        }
+    }
+
+    private static bool IsBotTurn(GameDto game) =>
+        game.Mode == GameMode.VersusComputer && game.CurrentPlayerIndex > 0;
+
+    private async Task RunBotTurnAsync(Guid gameId)
+    {
+        // The advisor is shared with WPF; only orchestration lives here.
+        for (int step = 0; step < 12; step++)
+        {
+            var game = await _gameService.GetGameAsync(gameId);
+            if (game.IsGameOver || !IsBotTurn(game)) return;
+
+            int playerIndex = game.CurrentPlayerIndex;
+            var moves = await _gameService.GetAvailableMovesAsync(gameId, playerIndex);
+            var candidates = await _gameService.GetAnnouncementCandidatesAsync(gameId, playerIndex);
+
+            if (candidates.Count > 0)
+            {
+                var announcement = _botAdvisor.ChooseAnnouncement(game, moves, candidates);
+                if (announcement.HasValue)
+                {
+                    await _gameService.AnnounceAsync(gameId, playerIndex, announcement.Value);
+                    continue;
+                }
+            }
+
+            if (game.RollNumber == 0)
+            {
+                await _gameService.RollDiceAsync(gameId, playerIndex);
+                continue;
+            }
+
+            foreach (int dieIndex in _botAdvisor.ChooseDiceToHold(game, moves))
+                await _gameService.ToggleHoldAsync(gameId, playerIndex, dieIndex);
+
+            game = await _gameService.GetGameAsync(gameId);
+            if (_botAdvisor.ShouldFinishTurn(game, moves))
+            {
+                var choice = _botAdvisor.ChooseMove(game, moves);
+                if (choice is not null)
+                {
+                    await _gameService.WriteScoreAsync(gameId, playerIndex, choice.Column, choice.Row);
+                    return;
+                }
+            }
+
+            await _gameService.RollDiceAsync(gameId, playerIndex);
         }
     }
 
@@ -164,7 +259,7 @@ public sealed class GameShell
 
         if (command is "?" or "help")
         {
-            ConsoleRenderer.RenderRules();
+            ConsoleRenderer.RenderRules(game);
             WaitForAnyKey();
             return false;
         }
@@ -216,35 +311,26 @@ public sealed class GameShell
 
     private async Task AnnounceFlowAsync(Guid gameId, GameDto game)
     {
-        if (game.RollNumber != 1)
+        var candidates = await _gameService.GetAnnouncementCandidatesAsync(gameId, game.CurrentPlayerIndex);
+        if (game.Phase != RollPhase.AfterFirstRoll || game.AnnouncedRow.HasValue || candidates.Count == 0)
         {
             Info("You can only announce right after the first roll of your turn.");
             return;
         }
 
-        var cells = game.Players[game.CurrentPlayerIndex].Scoresheet.Cells[Column.Announcement];
-        var emptyRows = Enum.GetValues<Row>()
-            .Where(r => !cells.TryGetValue(r, out var v) || !v.HasValue)
-            .ToList();
-
-        if (emptyRows.Count == 0)
-        {
-            Info("The Announcement column is full.");
-            return;
-        }
-
         Console.WriteLine();
         Console.WriteLine("Announce a row (you must write it in column A this turn):");
-        for (int i = 0; i < emptyRows.Count; i++)
+        for (int i = 0; i < candidates.Count; i++)
         {
-            Console.WriteLine($" {i + 1,2}) {ConsoleRenderer.RowLabel(emptyRows[i])}");
+            Console.WriteLine($" {i + 1,2}) {ConsoleRenderer.RowLabel(candidates[i].Row)} -> {candidates[i].PreviewScore}");
         }
 
         var pick = Prompt("Row # (blank = cancel): ");
-        if (!int.TryParse(pick, out int index) || index < 1 || index > emptyRows.Count) return;
+        if (!int.TryParse(pick, out int index) || index < 1 || index > candidates.Count) return;
 
-        await _gameService.AnnounceAsync(gameId, game.CurrentPlayerIndex, emptyRows[index - 1]);
-        Info($"Announced {ConsoleRenderer.RowLabel(emptyRows[index - 1])}. Good luck!");
+        var row = candidates[index - 1].Row;
+        await _gameService.AnnounceAsync(gameId, game.CurrentPlayerIndex, row);
+        Info($"Announced {ConsoleRenderer.RowLabel(row)}. Good luck!");
     }
 
     private async Task RenderGameOverAsync(GameDto game)

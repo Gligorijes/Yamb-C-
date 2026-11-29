@@ -1,0 +1,240 @@
+using System.Collections.Concurrent;
+using Yamb.Application.DTOs;
+using Yamb.Application.Interfaces;
+using Yamb.Application.Models;
+using Yamb.Domain.Enums;
+using Yamb.Domain.Rules;
+using Yamb.Domain.Services;
+
+namespace Yamb.Application.Services;
+
+public sealed partial class BotAdvisor : IBotAdvisor
+{
+    private sealed class Plan
+    {
+        private const int RootHoldLimit = 20;
+        private const int NestedHoldLimit = 8;
+        private const int RootOutcomeLimit = 96;
+        private const int NestedOutcomeLimit = 40;
+
+        private readonly BotAdvisor _owner;
+        private readonly GameDto _game;
+        private readonly GameRuleset _rules;
+        private readonly ScoringEngine _engine;
+        private readonly IReadOnlyList<AvailableMoveDto> _candidates;
+        private readonly Dictionary<(AvailableMoveDto Move, int Score), int> _bonusDeltas = new();
+        private readonly Row? _announcedRow;
+        private readonly int _startRoll;
+        private readonly string _stateKey;
+        private readonly Dictionary<string, double> _cache = new(StringComparer.Ordinal);
+
+        public Plan(
+            BotAdvisor owner,
+            GameDto game,
+            GameRuleset rules,
+            ScoringEngine engine,
+            IReadOnlyList<AvailableMoveDto> candidates,
+            Row? announcedRow)
+        {
+            _owner = owner;
+            _game = game;
+            _rules = rules;
+            _engine = engine;
+            _candidates = candidates
+                .Where(move => !IsFilled(game, move.Column, move.Row))
+                .Where(move => !announcedRow.HasValue ||
+                    (move.Column == Column.Announcement && move.Row == announcedRow.Value))
+                .ToList();
+            _announcedRow = announcedRow;
+            _startRoll = game.RollNumber;
+            _stateKey = BotExperienceKeys.State(game);
+        }
+
+        public double ExpectedValue(int[] counts, int rollNumber, bool allThrown) =>
+            Evaluate(counts, rollNumber, allThrown);
+
+        public MoveChoice? BestMove(int[] counts, int rollNumber, bool allThrown) =>
+            BestMoveInternal(counts, rollNumber, allThrown);
+
+        public bool IsPremiumWrite(
+            AvailableMoveDto move,
+            int[] counts,
+            int rollNumber,
+            bool allThrown)
+        {
+            return PremiumValue(move, counts, rollNumber, allThrown) > 0;
+        }
+
+        public double PremiumValue(
+            AvailableMoveDto move,
+            int[] counts,
+            int rollNumber,
+            bool allThrown)
+        {
+            var scores = RowScores(counts, rollNumber, _engine, _rules);
+            return LockPremium(move, scores[(int)move.Row], rollNumber);
+        }
+
+        public HoldDecision ChooseHold(int[] counts, int rollNumber, bool allThrown)
+        {
+            if (rollNumber >= _rules.MaxRollsPerTurn)
+                return new HoldDecision(
+                    BestMoveInternal(counts, rollNumber, allThrown)?.Value ?? 0,
+                    (int[])counts.Clone());
+
+            double best = double.NegativeInfinity;
+            int[] bestKept = (int[])counts.Clone();
+            foreach (var kept in HoldChoices(counts, rollNumber))
+            {
+                int nextRoll = rollNumber + 1;
+                bool nextAllThrown = Sum(kept) == 0;
+                double value = ExpectedRolls(kept, counts, nextRoll, nextAllThrown, OutcomeLimitFor(rollNumber));
+                value += _owner.ExperienceBonus(BotDecisionKind.Hold, _stateKey, BotExperienceKeys.Hold(kept));
+                if (value > best + 0.0001 ||
+                    (Math.Abs(value - best) <= 0.0001 && Sum(kept) > Sum(bestKept)))
+                {
+                    best = value;
+                    bestKept = (int[])kept.Clone();
+                }
+            }
+
+            return new HoldDecision(best, bestKept);
+        }
+
+        private bool IsRoot(int rollNumber) => rollNumber == _startRoll;
+
+        private int HoldLimitFor(int rollNumber) => IsRoot(rollNumber) ? RootHoldLimit : NestedHoldLimit;
+
+        private int OutcomeLimitFor(int rollNumber) => IsRoot(rollNumber) ? RootOutcomeLimit : NestedOutcomeLimit;
+
+        private IReadOnlyList<int[]> HoldChoices(int[] counts, int rollNumber)
+        {
+            int total = Sum(counts);
+            var choices = SubCounts(counts)
+                .Select(kept => (int[])kept.Clone())
+                .OrderByDescending(kept => TargetedHoldPriority(kept, _candidates))
+                .ThenByDescending(Sum)
+                .ThenBy(CountKey, StringComparer.Ordinal)
+                .Take(HoldLimitFor(rollNumber))
+                .ToList();
+
+            if (!choices.Any(kept => Sum(kept) == total)) choices.Add((int[])counts.Clone());
+            if (!choices.Any(kept => Sum(kept) == 0)) choices.Insert(0, new int[counts.Length]);
+            return choices;
+        }
+
+        private double LockPremium(AvailableMoveDto move, int score, int rollNumber)
+        {
+            if (score <= 0) return 0;
+            int maximum = _engine.GetMaximum(move.Row);
+            if (move.Row == Row.Straight) return rollNumber == 1 ? 22 : 8;
+            if (IsHighCeilingRow(move.Row) && score == maximum)
+                return rollNumber == 1 ? 12 : 6;
+            if (move.Row == Row.Ones && score == maximum && rollNumber == 1) return 5;
+            return 0;
+        }
+
+        private double Evaluate(int[] counts, int rollNumber, bool allThrown)
+        {
+            string key = $"{rollNumber}{(allThrown ? '1' : '0')}:{string.Join('.', counts)}";
+            if (_cache.TryGetValue(key, out double cached)) return cached;
+
+            if (rollNumber >= _rules.MaxRollsPerTurn)
+            {
+                double terminal = BestMoveInternal(counts, rollNumber, allThrown)?.Value ?? 0;
+                _cache[key] = terminal;
+                return terminal;
+            }
+
+            double best = double.NegativeInfinity;
+            if (rollNumber <= 2)
+            {
+                var immediate = BestMoveInternal(counts, rollNumber, allThrown);
+                if (immediate is not null)
+                {
+                    var scores = RowScores(counts, rollNumber, _engine, _rules);
+                    double premium = LockPremium(immediate.Move, scores[(int)immediate.Move.Row], rollNumber);
+                    if (premium > 0)
+                    {
+                        double locked = immediate.Value + premium;
+                        if (locked > best) best = locked;
+                    }
+                }
+            }
+
+            foreach (var kept in HoldChoices(counts, rollNumber))
+            {
+                bool nextAllThrown = Sum(kept) == 0;
+                double value = ExpectedRolls(
+                    kept,
+                    counts,
+                    rollNumber + 1,
+                    nextAllThrown,
+                    OutcomeLimitFor(rollNumber));
+                if (value > best) best = value;
+            }
+
+            _cache[key] = best;
+            return best;
+        }
+
+        private double ExpectedRolls(
+            int[] kept,
+            int[] counts,
+            int nextRoll,
+            bool nextAllThrown,
+            int outcomeLimit)
+        {
+            var rerolled = Subtract(counts, kept);
+            int diceToRoll = Sum(rerolled);
+            double expected = 0;
+            foreach (var outcome in Outcomes(diceToRoll, outcomeLimit))
+            {
+                var next = Add(kept, outcome.Counts);
+                expected += outcome.Probability * Evaluate(next, nextRoll, nextAllThrown);
+            }
+
+            return expected;
+        }
+
+        private int BonusDeltaFor(AvailableMoveDto move, int score)
+        {
+            var key = (move, score);
+            if (_bonusDeltas.TryGetValue(key, out int cached)) return cached;
+
+            int delta = BonusDelta(_game, _engine, move, score);
+            _bonusDeltas[key] = delta;
+            return delta;
+        }
+
+        private MoveChoice? BestMoveInternal(int[] counts, int rollNumber, bool allThrown)
+        {
+            var scores = RowScores(counts, rollNumber, _engine, _rules);
+            MoveChoice? best = null;
+            foreach (var move in _candidates)
+            {
+                if (move.Column == Column.Hand && !allThrown) continue;
+
+                int score = scores[(int)move.Row];
+                if (move.Column == Column.Maximum &&
+                    score != _engine.GetMaximum(move.Row))
+                    continue;
+
+                double value = _owner.MoveValue(
+                    _game,
+                    _engine,
+                    move,
+                    score,
+                    BonusDeltaFor(move, score));
+                value += _owner.ExperienceBonus(
+                    BotDecisionKind.Move,
+                    _stateKey,
+                    BotExperienceKeys.Move(move));
+                if (best is null || value > best.Value)
+                    best = new MoveChoice(value, move);
+            }
+
+            return best;
+        }
+    }
+}

@@ -2,6 +2,7 @@ using Yamb.Application.DTOs;
 using Yamb.Application.Interfaces;
 using Yamb.Application.Models;
 using Yamb.Domain.Aggregates;
+using Yamb.Domain.Events;
 
 namespace Yamb.Application.Tests;
 
@@ -29,6 +30,19 @@ internal sealed class FakeGameRepository : IGameRepository
             _games.Values
                 .Select(g => GameSummaryDto.FromGame(g, DateTime.UtcNow))
                 .ToList());
+}
+
+internal sealed class FakeDomainEventPublisher : IDomainEventPublisher
+{
+    public List<IReadOnlyList<IDomainEvent>> Batches { get; } = new();
+
+    public Task PublishAsync(
+        IReadOnlyList<IDomainEvent> events,
+        CancellationToken cancellationToken = default)
+    {
+        Batches.Add(events.ToList());
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakeLeaderboardRepository : ILeaderboardRepository

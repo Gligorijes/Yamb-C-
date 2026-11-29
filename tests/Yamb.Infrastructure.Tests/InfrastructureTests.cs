@@ -1,15 +1,19 @@
 using FluentAssertions;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.EntityFrameworkCore;
 using Yamb.Application.Interfaces;
 using Yamb.Application.Models;
 using Yamb.Domain.Aggregates;
 using Yamb.Domain.Enums;
+using Yamb.Domain.Events;
 using Yamb.Domain.Rules;
 using Yamb.Domain.Snapshots;
 using Yamb.Domain.ValueObjects;
+using Yamb.Infrastructure;
 using Yamb.Infrastructure.Learning;
 using Yamb.Infrastructure.Persistence;
+using Yamb.Infrastructure.Telemetry;
 
 namespace Yamb.Infrastructure.Tests;
 
@@ -279,5 +283,142 @@ public class JsonBotExperienceStoreTests
         {
             if (File.Exists(path)) File.Delete(path);
         }
+    }
+}
+
+public class TelemetryTests
+{
+    private static string NewPath(string name) => Path.Combine(
+        Path.GetTempPath(), "yamb-telemetry-tests", $"{Guid.NewGuid():N}-{name}");
+
+    [Fact]
+    public async Task JsonlEventLog_AppendsAndKeepsOnlyNewestLines()
+    {
+        string path = NewPath("events.jsonl");
+        try
+        {
+            var log = new JsonlEventLog(path, maxLines: 2);
+            await log.AppendAsync(new { Value = 1 });
+            await log.AppendAsync(new { Value = 2 });
+            await log.AppendAsync(new { Value = 3 });
+
+            var lines = await File.ReadAllLinesAsync(path);
+            lines.Should().HaveCount(2);
+            lines[0].Should().Contain("\"Value\":2");
+            lines[1].Should().Contain("\"Value\":3");
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task JsonFileAnalyticsService_WritesNamedEvents()
+    {
+        string path = NewPath("analytics.jsonl");
+        try
+        {
+            var service = new JsonFileAnalyticsService(path);
+            await service.TrackGameStartedAsync(GameMode.SinglePlayer);
+            await service.TrackColumnUsageAsync(Column.Downward, Row.Ones, 3);
+
+            var text = await File.ReadAllTextAsync(path);
+            text.Should().Contain("game_started");
+            text.Should().Contain("column_usage");
+            text.Should().Contain("\"Column\":\"Downward\"");
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public async Task JsonFileDomainEventPublisher_WritesConcreteEventPayload()
+    {
+        string path = NewPath("domain-events.jsonl");
+        try
+        {
+            var publisher = new JsonFileDomainEventPublisher(path);
+            await publisher.PublishAsync(new[]
+            {
+                new CellFilledEvent(Column.Downward, Row.Ones, 3, DateTime.UtcNow)
+            });
+
+            var text = await File.ReadAllTextAsync(path);
+            text.Should().Contain("CellFilledEvent");
+            text.Should().Contain("\"Column\":\"Downward\"");
+            text.Should().Contain("\"Row\":\"Ones\"");
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+}
+
+public class DatabaseMigrationTests
+{
+    [Fact]
+    public async Task InitializeYambDatabaseAsync_MigratesFreshAndLegacyDatabases()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "yamb-migration-tests");
+        Directory.CreateDirectory(directory);
+        string freshPath = Path.Combine(directory, $"{Guid.NewGuid():N}.db");
+        string legacyPath = Path.Combine(directory, $"{Guid.NewGuid():N}.db");
+
+        try
+        {
+            await using (var provider = BuildProvider(freshPath))
+                await provider.InitializeYambDatabaseAsync();
+
+            // Simulate a database created by the old EnsureCreated runner.
+            var legacyOptions = new DbContextOptionsBuilder<YambDbContext>()
+                .UseSqlite($"Data Source={legacyPath}")
+                .Options;
+            await using (var legacyDb = new YambDbContext(legacyOptions))
+                await legacyDb.Database.EnsureCreatedAsync();
+
+            await using (var provider = BuildProvider(legacyPath))
+                await provider.InitializeYambDatabaseAsync();
+
+            foreach (string path in new[] { freshPath, legacyPath })
+            {
+                await using var connection = new SqliteConnection($"Data Source={path}");
+                await connection.OpenAsync();
+                var tables = new List<string>();
+                await using (var command = connection.CreateCommand())
+                {
+                    command.CommandText =
+                        "SELECT name FROM sqlite_master WHERE type = 'table' " +
+                        "AND name IN ('LeaderboardEntries', 'SavedGames', '__EFMigrationsHistory')";
+                    await using var reader = await command.ExecuteReaderAsync();
+                    while (await reader.ReadAsync()) tables.Add(reader.GetString(0));
+                }
+                tables.Should().BeEquivalentTo(
+                    "LeaderboardEntries", "SavedGames", "__EFMigrationsHistory");
+            }
+        }
+        finally
+        {
+            SqliteConnection.ClearAllPools();
+            foreach (string path in new[] { freshPath, legacyPath })
+            {
+                foreach (string suffix in new[] { "", "-shm", "-wal" })
+                {
+                    string file = path + suffix;
+                    if (File.Exists(file)) File.Delete(file);
+                }
+            }
+        }
+    }
+
+    private static ServiceProvider BuildProvider(string path)
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddYambInfrastructure($"Data Source={path}");
+        return services.BuildServiceProvider();
     }
 }

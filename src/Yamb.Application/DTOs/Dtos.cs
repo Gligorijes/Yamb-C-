@@ -33,7 +33,15 @@ public record GameDto(
     Row? AnnouncedRow,
     bool AllDiceThrownThisRoll,
     bool IsGameOver,
-    GameResult Result);
+    GameResult Result)
+{
+    /// <summary>Rule-driven values exposed so frontends do not hardcode UI rules.</summary>
+    public RollPhase Phase { get; init; }
+
+    public int MaxRollsPerTurn { get; init; }
+
+    public int ScoringDiceCount { get; init; }
+}
 
 public record AvailableMoveDto(Column Column, Row Row, int PreviewScore);
 

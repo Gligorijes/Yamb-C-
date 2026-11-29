@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Yamb.Application.Interfaces;
 using Yamb.Application.Services;
 using Yamb.Domain.Rules;
@@ -13,8 +14,10 @@ public static class YambApplicationExtensions
         services.AddScoped<IGameService, GameService>();
         services.AddScoped<ILeaderboardService, LeaderboardService>();
         services.AddSingleton<IBotAdvisor, BotAdvisor>();
-        services.AddSingleton<IBotExperienceStore, NullBotExperienceStore>();
-        services.AddSingleton<IAnalyticsService, NoOpAnalyticsService>();
+        // Infrastructure explicitly replaces this with the JSON-backed store.
+        services.TryAddSingleton<IBotExperienceStore, NullBotExperienceStore>();
+        services.TryAddSingleton<IDomainEventPublisher, NoOpDomainEventPublisher>();
+        services.TryAddSingleton<IAnalyticsService, NoOpAnalyticsService>();
         return services;
     }
 }

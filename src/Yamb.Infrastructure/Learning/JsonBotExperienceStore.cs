@@ -1,5 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Yamb.Application.Interfaces;
 using Yamb.Application.Models;
 using Yamb.Application.Services;
@@ -16,14 +18,17 @@ public sealed class JsonBotExperienceStore : IBotExperienceStore
     private readonly ConcurrentDictionary<string, BotExperienceValue> _entries = new(StringComparer.Ordinal);
     private readonly ConcurrentDictionary<Guid, ConcurrentQueue<BotDecisionRecord>> _pending = new();
     private readonly object _sync = new();
+    private readonly ILogger<JsonBotExperienceStore> _logger;
     private bool _loaded;
 
-    public JsonBotExperienceStore(string? filePath = null)
+    public JsonBotExperienceStore(
+        string? filePath = null,
+        ILogger<JsonBotExperienceStore>? logger = null)
     {
         _filePath = filePath ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Yamb",
+            InfrastructureDataPaths.DataDirectory,
             "bot-experience.json");
+        _logger = logger ?? NullLogger<JsonBotExperienceStore>.Instance;
     }
 
     public int GamesCompleted { get; private set; }
@@ -49,33 +54,45 @@ public sealed class JsonBotExperienceStore : IBotExperienceStore
     public async Task CompleteGameAsync(Guid gameId, double reward)
     {
         EnsureLoaded();
-        GamesCompleted++;
-
-        if (_pending.TryRemove(gameId, out var decisions))
+        lock (_sync)
         {
-            double labeled = Math.Clamp(double.IsFinite(reward) ? reward : 0, -1, 1);
-            DateTime now = DateTime.UtcNow;
-            var grouped = decisions
-                .GroupBy(
-                    decision => BotExperienceKeys.EntryKey(decision.Kind, decision.StateKey, decision.MoveKey),
-                    StringComparer.Ordinal);
+            GamesCompleted++;
 
-            foreach (var group in grouped)
+            if (_pending.TryRemove(gameId, out var decisions))
             {
-                int added = group.Count();
-                _entries.AddOrUpdate(
-                    group.Key,
-                    _ => new BotExperienceValue(added, labeled, now, 1),
-                    (_, old) =>
-                    {
-                        int count = old.Count + added;
-                        double mean = count == 0 ? 0 : (old.Mean * old.Count + labeled * added) / count;
-                        return new BotExperienceValue(count, mean, now, old.Games + 1);
-                    });
+                double labeled = Math.Clamp(double.IsFinite(reward) ? reward : 0, -1, 1);
+                DateTime now = DateTime.UtcNow;
+                int maxSequence = decisions
+                    .Select(decision => Math.Max(0, decision.Sequence))
+                    .DefaultIfEmpty(0)
+                    .Max();
+                var grouped = decisions
+                    .GroupBy(
+                        decision => BotExperienceKeys.EntryKey(decision.Kind, decision.StateKey, decision.MoveKey),
+                        StringComparer.Ordinal);
+
+                foreach (var group in grouped)
+                {
+                    // Late decisions get more credit than early ones: a single final-game
+                    // reward is still crude, but this removes the worst credit assignment.
+                    double weight = group.Sum(decision =>
+                        0.25 + 0.75 * (Math.Max(0, decision.Sequence) + 1.0) / (maxSequence + 1.0));
+                    int added = Math.Max(1, (int)Math.Round(weight));
+                    _entries.AddOrUpdate(
+                        group.Key,
+                        _ => new BotExperienceValue(added, labeled, now, 1),
+                        (_, old) =>
+                        {
+                            int count = old.Count + added;
+                            double mean = count == 0 ? 0 : (old.Mean * old.Count + labeled * added) / count;
+                            return new BotExperienceValue(count, mean, now, old.Games + 1);
+                        });
+                }
             }
+
+            Prune();
         }
 
-        Prune();
         await Task.Run(Save);
     }
 
@@ -105,6 +122,7 @@ public sealed class JsonBotExperienceStore : IBotExperienceStore
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
             {
+                _logger.LogWarning(ex, "Bot experience could not be loaded from {Path}.", _filePath);
             }
         }
     }
@@ -153,6 +171,7 @@ public sealed class JsonBotExperienceStore : IBotExperienceStore
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
+                _logger.LogWarning(ex, "Bot experience could not be saved to {Path}.", _filePath);
             }
         }
     }

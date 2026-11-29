@@ -7,6 +7,7 @@ using Yamb.Application.DTOs;
 using Yamb.Application.Exceptions;
 using Yamb.Application.Interfaces;
 using Yamb.Domain.Exceptions;
+using Yamb.Domain.Rules;
 using Yamb.Presentation.Wpf.Views;
 
 namespace Yamb.Presentation.Wpf;
@@ -16,19 +17,32 @@ public partial class MainWindow : Window
     private readonly IGameService _gameService;
     private readonly ILeaderboardService _leaderboardService;
     private readonly IBotAdvisor _botAdvisor;
+    private readonly GameRuleset _rules;
     private bool _started;
     private bool _isFullscreen;
     private string _breadcrumbKey = "L.Nav.Menu";
     private WindowState _previousState = WindowState.Normal;
 
-    public MainWindow(IGameService gameService, ILeaderboardService leaderboardService, IBotAdvisor botAdvisor)
+    public MainWindow(
+        IGameService gameService,
+        ILeaderboardService leaderboardService,
+        IBotAdvisor botAdvisor,
+        GameRuleset rules)
     {
         InitializeComponent();
         _gameService = gameService;
         _leaderboardService = leaderboardService;
         _botAdvisor = botAdvisor;
+        _rules = rules;
         Localization.LanguageChanged += OnLanguageChanged;
         Loaded += OnWindowLoaded;
+        Closed += OnWindowClosed;
+    }
+
+    private void OnWindowClosed(object? sender, EventArgs e)
+    {
+        Localization.LanguageChanged -= OnLanguageChanged;
+        Loaded -= OnWindowLoaded;
     }
 
     private void OnLanguageChanged(object? sender, EventArgs e)
@@ -53,7 +67,7 @@ public partial class MainWindow : Window
         {
             hasSaved = (await _gameService.ListGamesAsync()).Count > 0;
         }
-        catch (Exception ex) when (ex is DomainException or GameException)
+        catch (Exception)
         {
             hasSaved = false;
         }
@@ -89,7 +103,7 @@ public partial class MainWindow : Window
             var game = await _gameService.StartGameAsync(command);
             ShowGame(game.Id);
         }
-        catch (Exception ex) when (ex is DomainException or GameException)
+        catch (Exception ex)
         {
             MessageBox.Show(this, ErrorText.From(ex), Localization.Text("L.App.ErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -110,7 +124,7 @@ public partial class MainWindow : Window
                 new SavedGamesView(_gameService, ShowGame, GoMenu),
                 "L.Nav.SavedGames");
         }
-        catch (Exception ex) when (ex is DomainException or GameException)
+        catch (Exception ex)
         {
             MessageBox.Show(this, ErrorText.From(ex), Localization.Text("L.App.ErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -119,7 +133,7 @@ public partial class MainWindow : Window
     private void ShowGame(Guid gameId)
     {
         Navigate(
-            new GameView(_gameService, _botAdvisor, gameId, GoMenu, OnGameCompleted, () => ShowHelp(1)),
+            new GameView(_gameService, _botAdvisor, _rules, gameId, GoMenu, OnGameCompleted, () => ShowHelp(1)),
             "L.Nav.Game");
     }
 

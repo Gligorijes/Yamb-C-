@@ -24,11 +24,13 @@ TestResults/
 *.coverage
 *.coveragexml
 coverage/
+StrykerOutput/
 
 # Local data and secrets
 *.db
 *.db-shm
 *.db-wal
+windowsdesktop-runtime-*.exe
 promt.txt
 .env
 *.pfx

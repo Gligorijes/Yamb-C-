@@ -126,4 +126,18 @@ public static class UiAnimations
         timeline.SetValue(Timeline.DesiredFrameRateProperty, WpfSettings.AnimationFps);
         return timeline;
     }
+
+    /// <summary>
+    /// Scales the fixed animation timings by the selected FPS. 165 FPS is the
+    /// calibrated baseline, so the default experience stays identical.
+    /// </summary>
+    public static double RollScale =>
+        (double)WpfSettings.DefaultAnimationFps /
+        Math.Clamp(WpfSettings.AnimationFps, WpfSettings.MinAnimationFps, WpfSettings.MaxAnimationFps);
+
+    public static TimeSpan RollTime(double baselineMilliseconds) =>
+        TimeSpan.FromMilliseconds(Math.Max(16, baselineMilliseconds * RollScale));
+
+    public static TimeSpan RollDuration(int diceCount) =>
+        RollTime(300 + Math.Max(0, diceCount - 1) * 28);
 }

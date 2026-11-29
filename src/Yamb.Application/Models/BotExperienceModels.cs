@@ -13,7 +13,8 @@ public sealed record BotDecisionRecord(
     BotDecisionKind Kind,
     string StateKey,
     string MoveKey,
-    DateTime RecordedAtUtc);
+    DateTime RecordedAtUtc,
+    int Sequence = 0);
 
 public sealed record BotExperienceValue(
     int Count,
