@@ -18,7 +18,7 @@ The application icon is a five-pip die on a dark rounded tile; sources are kept 
 - Manual announcement confirmation right after the first roll of a turn.
 - Saved-game chooser with player summaries, progress, continue and delete actions.
 - Local top-50 leaderboard with a separate entry for each player.
-- Six themes: Dark, Light, Midnight, Emerald, Sunset and Rose.
+- Seven themes: Light (default, white and light blue), Dark (navy and white), Midnight, Emerald, Sunset, Rose and a Custom theme maker with per-colour hex input, quick presets and live preview.
 - Serbian and English interface.
 - Keyboard shortcuts, F1 help and searchable rules.
 - Pips, numbers and Roman-numeral dice faces.

@@ -44,7 +44,9 @@ public static class WpfSettings
 
     public static int DiceCount { get; set; } = 6;
 
-    public static AppTheme Theme { get; set; } = AppTheme.Dark;
+    public static AppTheme Theme { get; set; } = AppTheme.Light;
+
+    public static CustomThemePalette CustomTheme { get; set; } = CustomThemePalette.CreateDefault();
 
     public static AppLanguage Language { get; set; } = AppLanguage.Serbian;
 
@@ -75,7 +77,9 @@ public static class WpfSettings
             DiceCount = Math.Clamp(data.DiceCount ?? 6, 5, 6);
             Theme = Enum.TryParse<AppTheme>(data.Theme, ignoreCase: true, out var theme) && ThemeManager.IsSupported(theme)
                 ? theme
-                : AppTheme.Dark;
+                : AppTheme.Light;
+            CustomTheme = data.CustomTheme ?? CustomThemePalette.CreateDefault();
+            CustomTheme.Normalize();
             Language = Enum.TryParse<AppLanguage>(data.Language, out var language) ? language : AppLanguage.Serbian;
             AutoCalculate = data.AutoCalculate ?? true;
             AnimationFps = data.AnimationFps ?? DefaultAnimationFps;
@@ -101,6 +105,7 @@ public static class WpfSettings
                 DieSize = DieSize,
                 DiceCount = DiceCount,
                 Theme = Theme.ToString(),
+                CustomTheme = CustomTheme,
                 Language = Language.ToString(),
                 AutoCalculate = AutoCalculate,
                 AnimationFps = AnimationFps
@@ -129,7 +134,8 @@ public static class WpfSettings
         FaceStyle = DiceFaceStyle.Pips;
         DieSize = 54;
         DiceCount = 6;
-        Theme = AppTheme.Dark;
+        Theme = AppTheme.Light;
+        CustomTheme = CustomThemePalette.CreateDefault();
         Language = AppLanguage.Serbian;
         AutoCalculate = true;
         AnimationFps = DefaultAnimationFps;
@@ -143,7 +149,9 @@ public static class WpfSettings
 
         public int? DiceCount { get; set; }
 
-        public string Theme { get; set; } = "Dark";
+        public string Theme { get; set; } = "Light";
+
+        public CustomThemePalette? CustomTheme { get; set; }
 
         public string Language { get; set; } = "Serbian";
 

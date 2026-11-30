@@ -16,6 +16,8 @@
 - `GameView.xaml.cs` i `BotAdvisor.cs` su razbijeni na parcijalne fajlove po odgovornosti (raspored, ažuriranja, evaluacija, ishodi bacanja, plan).
 - CI ima obavezni prag pokrivenosti od 80% linija i nedeljno/ručno Stryker mutation testiranje domena.
 - Dodato je 5 novih testova za telemetriju, objavljivanje događaja i EF migracije.
+- Podrazumevana tema je sada neutralna svetla (bela i svetloplava), a tamna tema koristi tamnoplavu i belu; uklonjeni su glow i teške senke, a boje kockica su zadržane.
+- Dodata je „Prilagođeno” tema sa editorom boja: pozadina, površine, akcent, tekst i šest boja kockica, sa hex unosom, brzim uzorcima i trenutnim pregledom; paleta se čuva u `settings.json`.
 
 ## [1.0.0-alpha.11] - 2026-11-24
 - Bot učenje je profesionalizovano: sada generalizuje slične pozicije umesto tačnih snimaka table, prati broj partija po naučenoj odluci i sve više veruje iskustvu kako se igra više partija.

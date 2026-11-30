@@ -142,6 +142,14 @@ function Wait-Gone([scriptblock]$finder, [int]$seconds = 10) {
     return $false
 }
 
+function Set-TextById($element, [string]$id, [string]$value) {
+    $el = Find-ById $element $id
+    if (-not $el) { throw "element not found by id: $id" }
+    $pat = $null
+    if (-not $el.TryGetCurrentPattern([System.Windows.Automation.ValuePattern]::Pattern, [ref]$pat)) { throw 'no value pattern' }
+    $pat.SetValue($value)
+}
+
 function Get-CellsByIdPrefix($winEl, [string]$prefix) {
     $btnCond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ControlTypeProperty, [System.Windows.Automation.ControlType]::Button)
     $buttons = $winEl.FindAll([System.Windows.Automation.TreeScope]::Descendants, $btnCond)
@@ -450,9 +458,9 @@ try {
 
         $themeLight = Wait-El { Find-ById $mainEl 'ThemeLight' }
         Check 'theme option present' ($null -ne $themeLight)
-        $themeIds = @('ThemeDark', 'ThemeLight', 'ThemeMidnight', 'ThemeEmerald', 'ThemeSunset', 'ThemeRose')
+        $themeIds = @('ThemeDark', 'ThemeLight', 'ThemeMidnight', 'ThemeEmerald', 'ThemeSunset', 'ThemeRose', 'ThemeCustom')
         $themeOptions = @($themeIds | ForEach-Object { Find-ById $mainEl $_ } | Where-Object { $_ })
-        Check 'six theme options present' ($themeOptions.Count -eq 6)
+        Check 'seven theme options present' ($themeOptions.Count -eq 7)
         if ($themeLight) {
             Select-El $themeLight
             Start-Sleep -Milliseconds 900
@@ -470,6 +478,28 @@ try {
                 Select-El $themeDark
                 Start-Sleep -Milliseconds 600
             }
+        }
+
+        $themeCustom = Wait-El { Find-ById $mainEl 'ThemeCustom' }
+        Check 'custom theme option present' ($null -ne $themeCustom)
+        if ($themeCustom) {
+            Select-El $themeCustom
+            Start-Sleep -Milliseconds 700
+            $settingsJson = Get-Content -Raw (Join-Path $dataDir 'settings.json')
+            Check 'custom theme persists' ($settingsJson -match '"Theme":"Custom"')
+            Check 'custom theme editor appears' ($null -ne (Wait-El { Find-ById $mainEl 'CustomColorAccent' }))
+            Set-TextById $mainEl 'CustomColorAccent' '#7A3FA8'
+            Start-Sleep -Milliseconds 700
+            $settingsJson = Get-Content -Raw (Join-Path $dataDir 'settings.json')
+            Check 'custom accent persists' ($settingsJson -match '"Accent":"#7A3FA8"')
+            Set-TextById $mainEl 'CustomColorDie1' '#12A0B5'
+            Start-Sleep -Milliseconds 600
+            $settingsJson = Get-Content -Raw (Join-Path $dataDir 'settings.json')
+            Check 'custom die colour persists' ($settingsJson -match '"Die1":"#12A0B5"')
+            Invoke-ById $mainEl 'CustomThemeReset'
+            Start-Sleep -Milliseconds 600
+            $settingsJson = Get-Content -Raw (Join-Path $dataDir 'settings.json')
+            Check 'custom palette reset persists' ($settingsJson -match '"Accent":"#2B7CB9"')
         }
 
         $languageEnglish = Wait-El { Find-ById $mainEl 'LanguageEnglish' }

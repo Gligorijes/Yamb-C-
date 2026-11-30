@@ -65,7 +65,8 @@
                                     CornerRadius="10"
                                     Padding="12,5"
                                     VerticalAlignment="Center">
-                                <TextBlock Text="6"
+                                <TextBlock x:Name="ThemeCountText"
+                                           Text="6"
                                            FontSize="12"
                                            FontWeight="Bold"
                                            Foreground="{DynamicResource AccentBrush}" />
@@ -84,10 +85,22 @@
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="10" />
                                 <RowDefinition Height="Auto" />
+                                <RowDefinition Height="10" />
+                                <RowDefinition Height="Auto" />
                             </Grid.RowDefinitions>
                         </Grid>
                     </Grid>
                 </Border>
+
+                <Border x:Name="CustomThemePanel"
+                        Margin="0,18,0,0"
+                        Padding="24,20"
+                        Background="{DynamicResource PanelGradientBrush}"
+                        BorderBrush="{DynamicResource AccentBrush}"
+                        BorderThickness="1"
+                        CornerRadius="18"
+                        Visibility="Collapsed"
+                        Effect="{StaticResource CardShadow}" />
 
                 <Grid Margin="0,18,0,0">
                     <Grid.ColumnDefinitions>
