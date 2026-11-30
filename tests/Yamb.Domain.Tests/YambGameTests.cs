@@ -68,7 +68,7 @@ public class YambGameTests
         var high = new Dictionary<Row, int>
         {
             [Row.Ones] = 5, [Row.Twos] = 10, [Row.Threes] = 15, [Row.Fours] = 20,
-            [Row.Fives] = 25, [Row.Sixes] = 30, [Row.Max] = 30, [Row.Min] = 5,
+            [Row.Fives] = 25, [Row.Sixes] = 30, [Row.Max] = 30, [Row.Min] = 30,
             [Row.Straight] = 0, [Row.ThreeOfAKind] = 0, [Row.FullHouse] = 0,
             [Row.FourOfAKind] = 0, [Row.Yamb] = 0
         };
@@ -469,5 +469,82 @@ public class YambGameTests
 
         var act = () => new YambGame(GameMode.VersusComputer, new[] { new Player("P1") });
         act.Should().Throw<DomainException>();
+    }
+
+    private static IReadOnlyList<CellSnapshot> OnlyHandOpenCells() =>
+        SheetDefinitions.DefaultColumns
+            .SelectMany(column => Enum.GetValues<Row>().Select(row =>
+                new CellSnapshot(column, row, column == Column.Hand ? null : 0)))
+            .ToList();
+
+    [Fact]
+    public void ToggleHold_WhenOnlyHandIsOpen_DoesNotCreateDeadEnd()
+    {
+        var game = SinglePlayerGame(cells: OnlyHandOpenCells());
+        game.Roll();
+
+        var hold = () => game.ToggleHold(0);
+        hold.Should().Throw<DomainException>();
+
+        var write = () => game.WriteScore(Column.Hand, Row.Ones);
+        write.Should().NotThrow();
+    }
+
+    [Fact]
+    public void ToggleHold_ReleasingOnFinalRoll_ReopensHandColumn()
+    {
+        var snapshot = new GameSnapshot(
+            Guid.NewGuid(),
+            GameMode.SinglePlayer,
+            0,
+            new[] { new PlayerSnapshot("P1", OnlyHandOpenCells()) },
+            new[] { new Die(6, true), new Die(6), new Die(6), new Die(6), new Die(6), new Die(1) },
+            3,
+            null,
+            false);
+        var game = YambGame.FromSnapshot(snapshot);
+
+        game.ToggleHold(0);
+
+        game.AllDiceThrownThisRoll.Should().BeTrue();
+        var write = () => game.WriteScore(Column.Hand, Row.Ones);
+        write.Should().NotThrow();
+    }
+
+    [Fact]
+    public void MaximumColumn_Min_AcceptsTheoreticalMaximum()
+    {
+        var columns = SheetDefinitions.GetColumns(SheetVariant.Ten);
+        var cells = columns
+            .SelectMany(column => Enum.GetValues<Row>().Select(row =>
+                new CellSnapshot(column, row, column == Column.Maximum && row == Row.Min ||
+                                              column == Column.Downward && row == Row.Ones
+                    ? null
+                    : 0)))
+            .ToList();
+        var game = SinglePlayerGame(cells: cells, columns: columns, dice: new[] { 6, 6, 6, 6, 6, 6 });
+
+        var write = () => game.WriteScore(Column.Maximum, Row.Min);
+
+        write.Should().NotThrow();
+        game.Players[0].Scoresheet.GetCell(Column.Maximum, Row.Min).Should().Be(30);
+    }
+
+    [Fact]
+    public void MaximumColumn_Min_RejectsLegacyValueFive()
+    {
+        var columns = SheetDefinitions.GetColumns(SheetVariant.Ten);
+        var cells = columns
+            .SelectMany(column => Enum.GetValues<Row>().Select(row =>
+                new CellSnapshot(column, row, column == Column.Maximum && row == Row.Min ||
+                                              column == Column.Downward && row == Row.Ones
+                    ? null
+                    : 0)))
+            .ToList();
+        var game = SinglePlayerGame(cells: cells, columns: columns, dice: new[] { 1, 1, 1, 1, 1, 6 });
+
+        var write = () => game.WriteScore(Column.Maximum, Row.Min);
+
+        write.Should().Throw<DomainException>().WithMessage("*Maximum column*");
     }
 }

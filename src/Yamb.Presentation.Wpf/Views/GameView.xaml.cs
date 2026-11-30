@@ -554,6 +554,19 @@ public partial class GameView : UserControl
                 }
 
                 var finalMoves = await _gameService.GetAvailableMovesAsync(_gameId, 1);
+                if (finalMoves.Count == 0 && game.Dice.Dice.Any(die => die.IsHeld))
+                {
+                    // A legacy save can reach the final roll with held dice and
+                    // only the Hand column open. Release holds to reopen it.
+                    for (int i = 0; i < game.Dice.Dice.Count; i++)
+                        if (game.Dice.Dice[i].IsHeld)
+                            await _gameService.ToggleHoldAsync(_gameId, 1, i);
+
+                    game = await _gameService.GetGameAsync(_gameId);
+                    await RefreshAsync(game);
+                    finalMoves = await _gameService.GetAvailableMovesAsync(_gameId, 1);
+                }
+
                 var best = await Task.Run(
                     () => _botAdvisor.ChooseMove(game, finalMoves),
                     _botCts.Token);

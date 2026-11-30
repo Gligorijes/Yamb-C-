@@ -68,11 +68,11 @@ public class ScoresheetTests
         }
 
         _sheet.GetBonus(Column.Downward, BonusType.NumbersBonus).Should().Be(135);
-        _sheet.GetBonus(Column.Downward, BonusType.MaxMinBonus).Should().Be(125);
+        _sheet.GetBonus(Column.Downward, BonusType.MaxMinBonus).Should().Be(0);
         _sheet.GetBonus(Column.Downward, BonusType.CombinationsBonus).Should().Be(306);
 
         _sheet.IsComplete.Should().BeTrue();
-        _sheet.FinalScore.Should().Be(566);
+        _sheet.FinalScore.Should().Be(441);
     }
 
     [Fact]
@@ -91,8 +91,8 @@ public class ScoresheetTests
     {
         FillColumn(_sheet, Column.Downward, highValues: true);
 
-        _sheet.GetColumnTotal(Column.Downward).Should().Be(566);
-        _sheet.CurrentScore.Should().Be(566);
+        _sheet.GetColumnTotal(Column.Downward).Should().Be(441);
+        _sheet.CurrentScore.Should().Be(441);
     }
 
     [Fact]
@@ -126,6 +126,16 @@ public class ScoresheetTests
 
         restored.GetCell(Column.Downward, Row.Ones).Should().Be(5);
         restored.GetCell(Column.Free, Row.Sixes).Should().Be(30);
+    }
+
+    [Fact]
+    public void Restore_KeepsValidMinimumScoreWithoutClampingToFive()
+    {
+        var restored = Scoresheet.Restore(
+            Yamb.Domain.Rules.GameRuleset.Default,
+            new[] { new Snapshots.CellSnapshot(Column.Free, Row.Min, 30) });
+
+        restored.GetCell(Column.Free, Row.Min).Should().Be(30);
     }
 
     [Fact]
@@ -165,7 +175,7 @@ public class ScoresheetTests
             [Row.Fives] = highValues ? 25 : 0,
             [Row.Sixes] = highValues ? 30 : 0,
             [Row.Max] = highValues ? 30 : 0,
-            [Row.Min] = highValues ? 5 : 0,
+            [Row.Min] = highValues ? 30 : 0,
             [Row.Straight] = highValues ? 66 : 0,
             [Row.ThreeOfAKind] = highValues ? 38 : 0,
             [Row.FullHouse] = highValues ? 58 : 0,

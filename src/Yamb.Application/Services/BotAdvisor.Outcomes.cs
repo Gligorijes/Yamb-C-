@@ -60,29 +60,31 @@ public sealed partial class BotAdvisor : IBotAdvisor
 
         return SampledOutcomeCache.GetOrAdd((diceCount, limit), _ =>
         {
+            // Deterministic stratified sample over the full distribution. Each stratum
+            // carries exactly 1/limit of the probability mass, so rare tail outcomes
+            // are no longer amplified and the expected value stays unbiased.
             var ordered = all
-                .OrderByDescending(outcome => outcome.Probability)
-                .ThenByDescending(outcome => outcome.Counts.Max())
+                .OrderBy(outcome => CountKey(outcome.Counts), StringComparer.Ordinal)
                 .ToList();
-            var tails = ordered
-                .Where(outcome => outcome.Counts.Max() >= 5 ||
-                                  outcome.Counts.Count(value => value > 0) >= 5)
-                .ToList();
-            var pool = tails.Count >= limit
-                ? tails
-                : ordered.Where(outcome => !tails.Contains(outcome)).ToList();
-            var selected = tails.Take(limit).ToList();
-            int remaining = limit - selected.Count;
-            for (int i = 0; i < remaining; i++)
+            double total = ordered.Sum(outcome => outcome.Probability);
+            double stride = total / limit;
+            var selected = new List<RollOutcome>(limit);
+            double cumulative = 0;
+            int index = 0;
+
+            for (int stratum = 0; stratum < limit; stratum++)
             {
-                int index = (int)((i + 0.5) * pool.Count / Math.Max(1, remaining));
-                selected.Add(pool[index]);
+                double target = (stratum + 0.5) * stride;
+                while (index < ordered.Count - 1 && cumulative + ordered[index].Probability < target)
+                {
+                    cumulative += ordered[index].Probability;
+                    index++;
+                }
+
+                selected.Add(ordered[index] with { Probability = 1.0 / limit });
             }
 
-            double totalWeight = selected.Sum(outcome => outcome.Probability);
-            return selected
-                .Select(outcome => outcome with { Probability = outcome.Probability / totalWeight })
-                .ToList();
+            return selected;
         });
     }
 

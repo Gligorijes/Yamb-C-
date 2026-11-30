@@ -217,10 +217,35 @@ public sealed class GameShell
                 continue;
             }
 
+            if (game.RollNumber >= game.MaxRollsPerTurn)
+            {
+                var finalMoves = await _gameService.GetAvailableMovesAsync(gameId, playerIndex);
+                if (finalMoves.Count == 0 && game.Dice.Dice.Any(die => die.IsHeld))
+                {
+                    // Recover legacy games that ended up with no legal move.
+                    for (int i = 0; i < game.Dice.Dice.Count; i++)
+                        if (game.Dice.Dice[i].IsHeld)
+                            await _gameService.ToggleHoldAsync(gameId, playerIndex, i);
+
+                    game = await _gameService.GetGameAsync(gameId);
+                    finalMoves = await _gameService.GetAvailableMovesAsync(gameId, playerIndex);
+                }
+
+                var finalChoice = _botAdvisor.ChooseMove(game, finalMoves);
+                if (finalChoice is not null)
+                    await _gameService.WriteScoreAsync(
+                        gameId,
+                        playerIndex,
+                        finalChoice.Column,
+                        finalChoice.Row);
+                return;
+            }
+
             foreach (int dieIndex in _botAdvisor.ChooseDiceToHold(game, moves))
                 await _gameService.ToggleHoldAsync(gameId, playerIndex, dieIndex);
 
             game = await _gameService.GetGameAsync(gameId);
+            moves = await _gameService.GetAvailableMovesAsync(gameId, playerIndex);
             if (_botAdvisor.ShouldFinishTurn(game, moves))
             {
                 var choice = _botAdvisor.ChooseMove(game, moves);

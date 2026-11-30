@@ -19,7 +19,8 @@ public sealed class JsonBotExperienceStore : IBotExperienceStore
     private readonly ConcurrentDictionary<Guid, ConcurrentQueue<BotDecisionRecord>> _pending = new();
     private readonly object _sync = new();
     private readonly ILogger<JsonBotExperienceStore> _logger;
-    private bool _loaded;
+    private volatile bool _loaded;
+    private int _gamesCompleted;
 
     public JsonBotExperienceStore(
         string? filePath = null,
@@ -31,7 +32,10 @@ public sealed class JsonBotExperienceStore : IBotExperienceStore
         _logger = logger ?? NullLogger<JsonBotExperienceStore>.Instance;
     }
 
-    public int GamesCompleted { get; private set; }
+    public int GamesCompleted
+    {
+        get { lock (_sync) return _gamesCompleted; }
+    }
 
     public BotExperienceValue? Get(BotDecisionKind kind, string stateKey, string moveKey)
     {
@@ -56,7 +60,7 @@ public sealed class JsonBotExperienceStore : IBotExperienceStore
         EnsureLoaded();
         lock (_sync)
         {
-            GamesCompleted++;
+            _gamesCompleted++;
 
             if (_pending.TryRemove(gameId, out var decisions))
             {
@@ -102,27 +106,34 @@ public sealed class JsonBotExperienceStore : IBotExperienceStore
         lock (_sync)
         {
             if (_loaded) return;
-            _loaded = true;
             try
             {
-                if (!File.Exists(_filePath)) return;
-                var data = JsonSerializer.Deserialize<FileData>(File.ReadAllText(_filePath));
-                if (data?.Entries is null || data.Version < 3) return;
-
-                GamesCompleted = Math.Max(0, data.GamesCompleted);
-                foreach (var pair in data.Entries)
+                if (File.Exists(_filePath))
                 {
-                    if (pair.Value is null) continue;
-                    _entries[pair.Key] = new BotExperienceValue(
-                        Math.Max(0, pair.Value.Count),
-                        double.IsFinite(pair.Value.Mean) ? pair.Value.Mean : 0,
-                        pair.Value.UpdatedAtUtc,
-                        Math.Max(0, pair.Value.Games ?? 0));
+                    var data = JsonSerializer.Deserialize<FileData>(File.ReadAllText(_filePath));
+                    if (data?.Entries is not null && data.Version >= 3)
+                    {
+                        _gamesCompleted = Math.Max(0, data.GamesCompleted);
+                        foreach (var pair in data.Entries)
+                        {
+                            if (pair.Value is null) continue;
+                            _entries[pair.Key] = new BotExperienceValue(
+                                Math.Max(0, pair.Value.Count),
+                                double.IsFinite(pair.Value.Mean) ? pair.Value.Mean : 0,
+                                pair.Value.UpdatedAtUtc,
+                                Math.Max(0, pair.Value.Games ?? 0));
+                        }
+                    }
                 }
             }
             catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
             {
                 _logger.LogWarning(ex, "Bot experience could not be loaded from {Path}.", _filePath);
+            }
+            finally
+            {
+                // Publish only after entries and counters are fully populated.
+                _loaded = true;
             }
         }
     }

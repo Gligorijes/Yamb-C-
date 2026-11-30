@@ -4,6 +4,7 @@
 [Ll]og/
 [Ll]ogs/
 artifacts/
+tools/installer/YambSetup/Payload/
 
 # Visual Studio
 .vs/

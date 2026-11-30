@@ -51,7 +51,7 @@ public sealed class ScoringEngine
         Row.Fives => 5 * _rules.ScoringDiceCount,
         Row.Sixes => 6 * _rules.ScoringDiceCount,
         Row.Max => 6 * _rules.ScoringDiceCount,
-        Row.Min => _rules.ScoringDiceCount,
+        Row.Min => 6 * _rules.ScoringDiceCount,
         Row.Straight => _rules.StraightFirstRoll,
         Row.ThreeOfAKind => 3 * 6 + _rules.ThreeOfAKindBonus,
         Row.FullHouse => 3 * 6 + 2 * 5 + _rules.FullHouseBonus,

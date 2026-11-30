@@ -1,3 +1,5 @@
+using System.Collections;
+using System.Reflection;
 using FluentAssertions;
 using Yamb.Application.DTOs;
 using Yamb.Application.Interfaces;
@@ -11,6 +13,30 @@ namespace Yamb.Application.Tests;
 public class BotAdvisorTests
 {
     private readonly BotAdvisor _advisor = new(GameRuleset.Default);
+
+    [Fact]
+    public void Outcomes_ReducedSample_KeepsFullProbabilityMass()
+    {
+        var method = typeof(BotAdvisor).GetMethod(
+            "Outcomes",
+            BindingFlags.Static | BindingFlags.NonPublic,
+            null,
+            new[] { typeof(int), typeof(int) },
+            null);
+        method.Should().NotBeNull();
+
+        var outcomes = (IEnumerable)method!.Invoke(null, new object[] { 6, 16 })!;
+        double total = 0;
+        int count = 0;
+        foreach (var outcome in outcomes)
+        {
+            total += (double)outcome!.GetType().GetProperty("Probability")!.GetValue(outcome)!;
+            count++;
+        }
+
+        count.Should().Be(16);
+        total.Should().BeApproximately(1.0, 1e-9);
+    }
 
     [Fact]
     public void ChooseMove_AvoidsZeroWhenPositiveMoveExists()
@@ -297,7 +323,7 @@ public class BotAdvisorTests
     }
 
     [Fact]
-    public void ShouldFinishTurn_UsesLearnedStopExperience()
+    public void ShouldFinishTurn_DoesNotLetExperienceOverrideClearRollingAdvantage()
     {
         var advisor = new BotAdvisor(
             GameRuleset.Default,
@@ -307,6 +333,22 @@ public class BotAdvisorTests
         {
             new AvailableMoveDto(Column.Free, Row.Threes, 3),
             new AvailableMoveDto(Column.Downward, Row.Ones, 2)
+        };
+
+        advisor.ShouldFinishTurn(game, moves).Should().BeFalse();
+    }
+
+    [Fact]
+    public void ShouldFinishTurn_DoesNotLetExperienceBlockPremiumStraight()
+    {
+        var advisor = new BotAdvisor(
+            GameRuleset.Default,
+            new FavoringExperienceStore(BotExperienceKeys.Stop(false), BotDecisionKind.StopRolling));
+        var game = CreateGame(1, null, null, (1, false), (2, false), (3, false), (4, false), (5, false), (6, false));
+        var moves = new[]
+        {
+            new AvailableMoveDto(Column.Free, Row.Ones, 1),
+            new AvailableMoveDto(Column.Downward, Row.Straight, 66)
         };
 
         advisor.ShouldFinishTurn(game, moves).Should().BeTrue();

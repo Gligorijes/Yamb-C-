@@ -223,7 +223,7 @@ public class ScoringEngineTests
     [InlineData(Row.Fives, 25)]
     [InlineData(Row.Sixes, 30)]
     [InlineData(Row.Max, 30)]
-    [InlineData(Row.Min, 5)]
+    [InlineData(Row.Min, 30)]
     [InlineData(Row.Straight, 66)]
     [InlineData(Row.ThreeOfAKind, 38)]
     [InlineData(Row.FullHouse, 58)]

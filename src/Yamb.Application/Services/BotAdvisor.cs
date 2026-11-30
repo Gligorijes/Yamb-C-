@@ -12,7 +12,7 @@ public sealed partial class BotAdvisor : IBotAdvisor
 {
     private static readonly ConcurrentDictionary<int, IReadOnlyList<RollOutcome>> OutcomeCache = new();
     private static readonly ConcurrentDictionary<(int Count, int Limit), IReadOnlyList<RollOutcome>> SampledOutcomeCache = new();
-    private static readonly ConcurrentDictionary<string, IReadOnlyList<int>> ScoreCache = new(StringComparer.Ordinal);
+    private static readonly ConcurrentDictionary<(GameRuleset Rules, int RollNumber, string Counts), IReadOnlyList<int>> ScoreCache = new();
     private readonly GameRuleset _rules;
     private readonly IBotExperienceStore _experience;
 
@@ -40,6 +40,9 @@ public sealed partial class BotAdvisor : IBotAdvisor
             game.Dice.Dice.Count == 0)
             return Array.Empty<int>();
 
+        if (OnlyHandMovesRemain(moves))
+            return Array.Empty<int>();
+
         var plan = CreatePlan(game, moves, rules, game.AnnouncedRow);
         var counts = ToCounts(game.Dice.Dice.Select(die => die.Value));
         var decision = plan.ChooseHold(counts, game.RollNumber, game.AllDiceThrownThisRoll);
@@ -53,20 +56,21 @@ public sealed partial class BotAdvisor : IBotAdvisor
         if (game.RollNumber < 1 || game.RollNumber >= rules.MaxRollsPerTurn)
             return false;
 
+        if (OnlyHandMovesRemain(moves))
+            return true;
+
         var plan = CreatePlan(game, moves, rules, game.AnnouncedRow);
         var counts = ToCounts(game.Dice.Dice.Select(die => die.Value));
-        var choice = plan.BestMove(counts, game.RollNumber, game.AllDiceThrownThisRoll);
+        var (stop, roll) = plan.CompareStopAndRoll(
+            counts,
+            game.RollNumber,
+            game.AllDiceThrownThisRoll);
         var stateKey = BotExperienceKeys.State(game);
-        double premium = choice is null
-            ? 0
-            : plan.PremiumValue(choice.Move, counts, game.RollNumber, game.AllDiceThrownThisRoll);
-        double finishValue = premium +
+        double finishValue = stop +
             ExperienceBonus(BotDecisionKind.StopRolling, stateKey, BotExperienceKeys.Stop(true));
-        double continueValue =
+        double continueValue = roll +
             ExperienceBonus(BotDecisionKind.StopRolling, stateKey, BotExperienceKeys.Stop(false));
-        bool finish = premium > 0
-            ? finishValue >= continueValue
-            : finishValue > continueValue + 0.75;
+        bool finish = finishValue >= continueValue;
         Remember(
             game,
             BotDecisionKind.StopRolling,
@@ -114,6 +118,14 @@ public sealed partial class BotAdvisor : IBotAdvisor
         Remember(game, BotDecisionKind.Announcement, BotExperienceKeys.Announcement(selection));
         return selection;
     }
+
+    /// <summary>
+    /// The Hand column is the only one that depends on all dice being thrown in
+    /// the current roll. Holding dice there would leave the bot with no legal
+    /// move on the final roll, so always finish the turn instead of rolling.
+    /// </summary>
+    private static bool OnlyHandMovesRemain(IReadOnlyList<AvailableMoveDto> moves) =>
+        moves.Count == 0 || moves.All(move => move.Column == Column.Hand);
 
     private void Remember(GameDto game, BotDecisionKind kind, string moveKey)
     {

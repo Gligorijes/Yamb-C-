@@ -18,13 +18,17 @@ public static class BotExperienceKeys
         int distinct = counts.Count(value => value > 0);
         int filled = sheet.FilledCells;
         double fill = sheet.TotalCells == 0 ? 0 : (double)filled / sheet.TotalCells;
-        int fillBucket = Bucket(fill, 1, 10);
+        int fillBucket = Bucket(fill, 1, 5);
 
-        string ownRows = string.Join('.', game.Columns.Select(column => RowMask(sheet, column)));
-        string opponentRows = game.Players.Count > 1
-            ? string.Join('.', game.Columns.Select(column =>
-                RowMask(game.Players[1 - game.CurrentPlayerIndex].Scoresheet, column)))
-            : "-";
+        // Exact row masks and the opponent's sheet make almost every state unique,
+        // so a bounded experience table never sees a key twice. Coarse structural
+        // features generalize much better while still separating distinct phases.
+        int numberFilled = CountFilledRows(sheet, row => row is >= Row.Ones and <= Row.Sixes);
+        int combinationFilled = CountFilledRows(
+            sheet,
+            row => row is Row.Straight or Row.ThreeOfAKind or Row.FullHouse
+                or Row.FourOfAKind or Row.Yamb);
+        string shapeBucket = $"{numberFilled / 2}.{combinationFilled}";
 
         int upper = 0;
         foreach (var cells in sheet.Cells.Values)
@@ -44,17 +48,17 @@ public static class BotExperienceKeys
             _ => "N"
         };
 
-        var raw = new StringBuilder("v4|");
+        var raw = new StringBuilder("v5|");
         raw.Append(string.Join(',', game.Columns)).Append('|');
         raw.Append(game.Dice.Dice.Count).Append('|');
-        raw.Append(game.RollNumber).Append('|');
+        raw.Append(Math.Min(game.RollNumber, 2)).Append('|');
         raw.Append(game.AllDiceThrownThisRoll ? '1' : '0').Append('|');
         raw.Append(announcement).Append('|');
         raw.Append(fillBucket).Append('|');
         raw.Append(totalDice).Append('.').Append(maxCount).Append('.').Append(maxFace).Append('.').Append(distinct).Append('|');
         raw.Append(upperBucket).Append('|');
         raw.Append(spreadBucket).Append('|');
-        raw.Append(ownRows).Append('|').Append(opponentRows);
+        raw.Append(shapeBucket);
 
         return Hash(raw.ToString());
     }
@@ -84,6 +88,16 @@ public static class BotExperienceKeys
         }
 
         return mask.ToString("x");
+    }
+
+    private static int CountFilledRows(ScoresheetDto sheet, Func<Row, bool> predicate)
+    {
+        int count = 0;
+        foreach (var cells in sheet.Cells.Values)
+            foreach (var row in Enum.GetValues<Row>())
+                if (predicate(row) && cells.TryGetValue(row, out var value) && value.HasValue)
+                    count++;
+        return count;
     }
 
     private static int? FindFilled(ScoresheetDto sheet, Row row)

@@ -1,6 +1,8 @@
 # Istorija verzija / Build history
 
-## [Unreleased]
+## [1.0.0] - 2026-11-30
+- Sprečeno je da poslednji potez ostane bez legalnog polja: zadržavanje kockica se odbija kada bi zaključalo jedino otvorenu Ručnu kolonu, a stari snimci se oporavljaju otpuštanjem zadržanih kockica na trećem bacanju — u domenu, WPF interfejsu i konzolnom/WPF botu.
+- Pomoć sada ispravno navodi `Min = 30` i opisuje i 5- i 6-kockične igre; test podaci više ne koriste zastareli `Min = 5`.
 - Ispravljena je greška u pomoći: teorijski maksimum za Ful je 58, ne 48, i pravilo Ručne kolone sada tačno opisuje poslednje bacanje bez zadržanih kockica.
 - Dodat je integracioni test koji odigra celu partiju za svih šest varijanti tabele i 5/6 kockica.
 - Snimci partija se sada validiraju pri učitavanju; oštećena partija javlja jasnu poruku umesto pada.
@@ -18,6 +20,14 @@
 - Dodato je 5 novih testova za telemetriju, objavljivanje događaja i EF migracije.
 - Podrazumevana tema je sada neutralna svetla (bela i svetloplava), a tamna tema koristi tamnoplavu i belu; uklonjeni su glow i teške senke, a boje kockica su zadržane.
 - Dodata je „Prilagođeno” tema sa editorom boja: pozadina, površine, akcent, tekst i šest boja kockica, sa hex unosom, brzim uzorcima i trenutnim pregledom; paleta se čuva u `settings.json`.
+- Ispravljen je maksimum za kolonu Minimum: umesto pogrešnih 5 sada iznosi 30, pa se i snimci partija više ne klempe na 5.
+- Bot sada uzorkuje ishode bacanja bez pristrasnosti: retki Yamb i kente se više ne precenjuju desetostruko pri proceni držanja i završavanja poteza.
+- Bot sada procenjuje sve podskupove kockica za zadržavanje i bira ``stop`` naspram ``roll`` poređenjem očekivanih vrednosti, umesto fiksnog „premium” praga.
+- Bonus za gornju sekciju se računa od već skupljenih poena, hitnost kolona se meri brojem preostalih poteza, a pragovi se izvode iz pravila umesto hardkodovanih konstanti.
+- Iskustvo bota je ograničeno na ±1.5 poena i primenjuje se samo nakon dovoljno uzoraka, da ne bi potisnulo jasno bolji potez; ključevi stanja su grublji pa se učenje zaista akumulira.
+- Konzolni bot sada završava potez na trećem bacanju i koristi sveže dostupne poteze posle svakog bacanja.
+- Dodat je `tools/build-release.ps1` koji pravi dva samostalna Windows x64 artefakta: prenosivi `Yamb.exe` i `YambSetup.exe` installer sa izborom direktorijuma, prečicama i uninstall unosom u registry.
+- Instalacija i uklanjanje ne diraju `%LOCALAPPDATA%\Yamb`, pa se sačuvane partije, podešavanja i istorija zadržavaju.
 
 ## [1.0.0-alpha.11] - 2026-11-24
 - Bot učenje je profesionalizovano: sada generalizuje slične pozicije umesto tačnih snimaka table, prati broj partija po naučenoj odluci i sve više veruje iskustvu kako se igra više partija.

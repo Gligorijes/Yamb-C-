@@ -10,8 +10,8 @@ The application icon is a five-pip die on a dark rounded tile; sources are kept 
 
 ## Features
 
-- Single-player, local two-player and play-against-bot games with fast strategic dice holding, announcement decisions, maximum-column targeting, upper-section bonus planning, early straight locking, Max–Min optimization and a visible bot-thinking indicator.
-- Bot opponent with persistent local experience that biases repeated decisions as more games are completed against it.
+- Single-player, local two-player and play-against-bot games with expected-value dice holding, stop/roll comparison, announcement decisions, maximum-column targeting, upper-section bonus planning and Max–Min optimization.
+- Bot opponent with persistent local experience that is coarsely generalized across similar positions and capped so learned bias cannot override a clearly better move.
 - Smooth high-refresh-rate animations with a configurable 24–999 FPS slider, reduced roll dead time and fewer redundant UI rebuilds.
 - 4 to 10 score columns, with 5 or 6 dice.
 - Live score totals with an option to hide them until the game ends.
@@ -121,6 +121,21 @@ Saved games, settings, the leaderboard and best-effort local telemetry (`analyti
 
 The database and local settings are intentionally excluded from the repository.
 
+## Release build
+
+A release consists of two self-contained artifacts for Windows x64:
+
+- `Yamb.exe` — a single portable file; no .NET runtime and no extra files are required.
+- `YambSetup.exe` — a real installer that embeds the game, asks for the target directory, creates Start Menu/desktop shortcuts, writes an uninstall entry and preserves saved games/settings on uninstall.
+
+Build both with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools/build-release.ps1 -Version 1.0.0
+```
+
+Artifacts and their SHA-256 hashes are printed at the end and written to `artifacts/release`. Use `-SkipTests` only when re-publishing an already verified build.
+
 ## Versioning
 
-The current alpha version is shown in the app under **Help > About**. Build history is documented in [CHANGELOG.md](CHANGELOG.md).
+The version shown under **Help > About** comes from assembly metadata and is `1.0.0` for this release. Build history is documented in [CHANGELOG.md](CHANGELOG.md).

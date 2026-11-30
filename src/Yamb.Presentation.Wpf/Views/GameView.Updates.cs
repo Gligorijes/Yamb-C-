@@ -148,9 +148,9 @@ public partial class GameView : UserControl
             var dice = _diceCache.TryGetValue(p, out var cached) ? cached : game.Dice;
             bool canHold = p == game.CurrentPlayerIndex
                 && game.RollNumber >= 1
-                && game.RollNumber < _rules.MaxRollsPerTurn
                 && !game.IsGameOver
-                && !IsBotTurn(game);
+                && !IsBotTurn(game)
+                && (game.RollNumber < _rules.MaxRollsPerTurn || dice.Dice.Any(die => die.IsHeld));
             string signature = $"{WpfSettings.DieSize}|{WpfSettings.FaceStyle}|{canHold}|" +
                 string.Join(',', dice.Dice.Select(die => $"{die.Value}:{die.IsHeld}"));
             if (_diceViewSignatures.TryGetValue(p, out string? previous) && previous == signature)

@@ -256,8 +256,8 @@ public static class Localization
             REDOVI
 
             1, 2, 3, 4, 5, 6 - zbir svih kockica koje pokazuju taj broj.
-            Max - zbir najboljih 5 kockica.
-            Min - zbir najlošijih 5 kockica.
+            Max - zbir najboljih 5 kockica (u igri sa 5 kockica svih 5).
+            Min - zbir najlošijih 5 kockica (u igri sa 5 kockica svih 5).
 
             Kenta - pet kockica u nizu (1-2-3-4-5 ili 2-3-4-5-6):
               iz prvog bacanja 66 poena,
@@ -269,14 +269,14 @@ public static class Localization
             Poker - četiri iste kockice + 40 poena.
             Jamb - pet istih kockica + 50 poena.
 
-            Baca se 6 kockica, ali se uvek računa samo 5.
+            Igra se sa 6 ili 5 kockica, zavisno od izabrane varijante; uvek se računa 5 kockica, odnosno svih 5 kada se baca 5 kockica.
             """,
             """
             ROWS
 
             1, 2, 3, 4, 5, 6 - the sum of all dice showing that number.
-            Max - the sum of the best 5 dice.
-            Min - the sum of the worst 5 dice.
+            Max - the sum of the best 5 dice (all 5 in a 5-dice game).
+            Min - the sum of the worst 5 dice (all 5 in a 5-dice game).
 
             Straight - five dice in sequence (1-2-3-4-5 or 2-3-4-5-6):
               from the first roll 66 points,
@@ -288,7 +288,7 @@ public static class Localization
             Four of a kind - four equal dice + 40 points.
             Yamb - five equal dice + 50 points.
 
-            Six dice are rolled, but only 5 are always counted.
+            Games use either 6 or 5 dice; 5 dice are always scored, i.e. all of them in a 5-dice game.
             """),
         ["L.Help.ColumnsPage"] = (
             """
@@ -361,7 +361,7 @@ public static class Localization
                 Možete izabrati bilo koji prazan red, ali upis je
                 dozvoljen samo ako bacanje daje teorijski maksimum za
                 taj red. Na primer: 1 = 5, 2 = 10, 3 = 15, 4 = 20,
-                5 = 25, 6 = 30, Max = 30, Min = 5, Kenta = 66,
+                5 = 25, 6 = 30, Max = 30, Min = 30, Kenta = 66,
                 Triling = 38, Ful = 58, Poker = 64, Jamb = 80.
                 Ako bacanje nije maksimalno, polje se ne može upisati.
             """,
@@ -440,7 +440,7 @@ public static class Localization
                 Any empty row can be selected, but the score may be
                 written only if the roll produces the theoretical maximum
                 for that row. For example: 1 = 5, 2 = 10, 3 = 15, 4 = 20,
-                5 = 25, 6 = 30, Max = 30, Min = 5, Straight = 66,
+                5 = 25, 6 = 30, Max = 30, Min = 30, Straight = 66,
                 Three of a kind = 38, Full house = 58,
                 Four of a kind = 64, Yamb = 80.
                 If the roll is not maximal, the cell cannot be written.

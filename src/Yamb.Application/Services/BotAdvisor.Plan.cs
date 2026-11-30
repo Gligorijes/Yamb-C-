@@ -12,10 +12,10 @@ public sealed partial class BotAdvisor : IBotAdvisor
 {
     private sealed class Plan
     {
-        private const int RootHoldLimit = 20;
-        private const int NestedHoldLimit = 8;
-        private const int RootOutcomeLimit = 96;
-        private const int NestedOutcomeLimit = 40;
+        private const int RootHoldLimit = 64;
+        private const int NestedHoldLimit = 6;
+        private const int RootOutcomeLimit = 72;
+        private const int NestedOutcomeLimit = 16;
 
         private readonly BotAdvisor _owner;
         private readonly GameDto _game;
@@ -91,7 +91,7 @@ public sealed partial class BotAdvisor : IBotAdvisor
                 double value = ExpectedRolls(kept, counts, nextRoll, nextAllThrown, OutcomeLimitFor(rollNumber));
                 value += _owner.ExperienceBonus(BotDecisionKind.Hold, _stateKey, BotExperienceKeys.Hold(kept));
                 if (value > best + 0.0001 ||
-                    (Math.Abs(value - best) <= 0.0001 && Sum(kept) > Sum(bestKept)))
+                    (Math.Abs(value - best) <= 0.0001 && Sum(kept) < Sum(bestKept)))
                 {
                     best = value;
                     bestKept = (int[])kept.Clone();
@@ -99,6 +99,36 @@ public sealed partial class BotAdvisor : IBotAdvisor
             }
 
             return new HoldDecision(best, bestKept);
+        }
+
+        /// <summary>
+        /// Compares writing now with rolling again using the same expected-value model.
+        /// Experience is added to both sides by the caller so it cannot silently decide
+        /// the outcome by itself.
+        /// </summary>
+        public (double Stop, double Roll) CompareStopAndRoll(int[] counts, int rollNumber, bool allThrown)
+        {
+            if (rollNumber >= _rules.MaxRollsPerTurn)
+                return (Evaluate(counts, rollNumber, allThrown), double.NegativeInfinity);
+
+            var scores = RowScores(counts, rollNumber, _engine, _rules);
+            double stop = BestMoveInternal(counts, rollNumber, allThrown)?.Value ?? double.NegativeInfinity;
+            double locked = BestLockedValue(counts, rollNumber, allThrown, scores);
+            if (locked > stop) stop = locked;
+
+            double roll = double.NegativeInfinity;
+            foreach (var kept in HoldChoices(counts, rollNumber))
+            {
+                double value = ExpectedRolls(
+                    kept,
+                    counts,
+                    rollNumber + 1,
+                    Sum(kept) == 0,
+                    OutcomeLimitFor(rollNumber));
+                if (value > roll) roll = value;
+            }
+
+            return (stop, roll);
         }
 
         private bool IsRoot(int rollNumber) => rollNumber == _startRoll;
@@ -213,25 +243,56 @@ public sealed partial class BotAdvisor : IBotAdvisor
             MoveChoice? best = null;
             foreach (var move in _candidates)
             {
-                if (move.Column == Column.Hand && !allThrown) continue;
+                if (!IsMoveAvailable(move, allThrown)) continue;
 
                 int score = scores[(int)move.Row];
-                if (move.Column == Column.Maximum &&
-                    score != _engine.GetMaximum(move.Row))
-                    continue;
+                if (move.Column == Column.Maximum && !IsMaximumScore(move.Row, score)) continue;
 
-                double value = _owner.MoveValue(
-                    _game,
-                    _engine,
-                    move,
-                    score,
-                    BonusDeltaFor(move, score));
-                value += _owner.ExperienceBonus(
-                    BotDecisionKind.Move,
-                    _stateKey,
-                    BotExperienceKeys.Move(move));
+                double value = CandidateValue(move, score);
                 if (best is null || value > best.Value)
                     best = new MoveChoice(value, move);
+            }
+
+            return best;
+        }
+
+        private bool IsMoveAvailable(AvailableMoveDto move, bool allThrown) =>
+            move.Column != Column.Hand || allThrown;
+
+        private bool IsMaximumScore(Row row, int score) =>
+            score == _engine.GetMaximum(row);
+
+        private double CandidateValue(AvailableMoveDto move, int score) =>
+            _owner.MoveValue(_game, _engine, _rules, move, score, BonusDeltaFor(move, score)) +
+            _owner.ExperienceBonus(
+                BotDecisionKind.Move,
+                _stateKey,
+                BotExperienceKeys.Move(move));
+
+        /// <summary>
+        /// Best immediately lockable score across all candidates, not just the
+        /// heuristic's top move. This prevents a premium Straight or Yamb in a
+        /// secondary column from being ignored.
+        /// </summary>
+        private double BestLockedValue(
+            int[] counts,
+            int rollNumber,
+            bool allThrown,
+            IReadOnlyList<int> scores)
+        {
+            double best = double.NegativeInfinity;
+            foreach (var move in _candidates)
+            {
+                if (!IsMoveAvailable(move, allThrown)) continue;
+
+                int score = scores[(int)move.Row];
+                if (move.Column == Column.Maximum && !IsMaximumScore(move.Row, score)) continue;
+
+                double premium = LockPremium(move, score, rollNumber);
+                if (premium <= 0) continue;
+
+                double value = CandidateValue(move, score) + premium;
+                if (value > best) best = value;
             }
 
             return best;

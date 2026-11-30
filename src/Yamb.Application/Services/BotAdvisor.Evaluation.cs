@@ -59,6 +59,7 @@ public sealed partial class BotAdvisor : IBotAdvisor
     private double MoveValue(
         GameDto game,
         ScoringEngine engine,
+        GameRuleset rules,
         AvailableMoveDto move,
         int score,
         int bonusDelta)
@@ -79,7 +80,11 @@ public sealed partial class BotAdvisor : IBotAdvisor
         }
 
         int columnEmpty = Math.Max(0, Enum.GetValues<Row>().Length - columnFilled);
-        int remainingTurns = Math.Max(1, sheet.TotalCells - sheet.FilledCells);
+        int remainingTurns = sheet.Cells.Values
+            .Select(column => Enum.GetValues<Row>().Count(row => !column.TryGetValue(row, out var value) || !value.HasValue))
+            .DefaultIfEmpty(1)
+            .Max();
+        remainingTurns = Math.Max(1, remainingTurns);
         double columnUrgency = Math.Clamp((double)columnEmpty / remainingTurns, 0, 2.5);
 
         double value = score + bonusDelta;
@@ -92,13 +97,14 @@ public sealed partial class BotAdvisor : IBotAdvisor
         };
         value -= Math.Max(0, maximum - score) * regretWeight * (0.35 + 0.65 * open);
         if (score == 0) value -= (move.Row == Row.Yamb ? 20 : 12) * (0.5 + 0.5 * open);
-        value -= TargetScorePenalty(move.Row, score, open, fill);
+        value -= TargetScorePenalty(move.Row, score, open, fill, engine, rules);
 
-        if (numberRow) value += UpperBonusPotential(cells, move.Row, score);
+        if (numberRow) value += UpperBonusPotential(cells, move.Row, score, rules);
         if (move.Row is Row.Max or Row.Min or Row.Ones)
-            value += MaxMinPotential(cells, move.Row, score, open);
+            value += MaxMinPotential(cells, move.Row, score, open, rules);
         if (IsHighCeilingRow(move.Row)) value += score * 0.06 * (0.5 + 0.5 * open);
-        if (move.Row == Row.Straight && score >= 56) value += 16 * (0.4 + 0.6 * open);
+        if (move.Row == Row.Straight && score >= rules.StraightThirdRoll && score > 0)
+            value += 16 * (0.4 + 0.6 * open);
 
         double columnBias = move.Column switch
         {
@@ -131,15 +137,22 @@ public sealed partial class BotAdvisor : IBotAdvisor
         column is Column.Downward or Column.Upward or Column.BothEnds or Column.MiddleOut
             or Column.Hand or Column.Directed or Column.Obligatory or Column.Announcement;
 
-    private static double TargetScorePenalty(Row row, int score, double open, double fill)
+    private static double TargetScorePenalty(
+        Row row,
+        int score,
+        double open,
+        double fill,
+        ScoringEngine engine,
+        GameRuleset rules)
     {
         double early = Math.Clamp(1 - fill / 0.45, 0, 1);
+        int scoringDice = rules.ScoringDiceCount;
         return row switch
         {
-            Row.Min => Math.Max(0, score - 9) * 2.2 * (0.5 + 0.5 * open),
-            Row.Max => Math.Max(0, 26 - score) * 1.6 * (0.5 + 0.5 * open),
-            Row.FullHouse => Math.Max(0, 48 - score) * 1.4 * (0.7 + 0.3 * open),
-            Row.ThreeOfAKind => Math.Max(0, 32 - score) * 1.6 * (0.25 + 0.75 * early),
+            Row.Min => Math.Max(0, score - (scoringDice + 4)) * 2.2 * (0.5 + 0.5 * open),
+            Row.Max => Math.Max(0, (scoringDice * 6 - 4) - score) * 1.6 * (0.5 + 0.5 * open),
+            Row.FullHouse => Math.Max(0, (engine.GetMaximum(row) - 10) - score) * 1.4 * (0.7 + 0.3 * open),
+            Row.ThreeOfAKind => Math.Max(0, (engine.GetMaximum(row) - 6) - score) * 1.6 * (0.25 + 0.75 * early),
             _ => 0
         };
     }
@@ -147,7 +160,8 @@ public sealed partial class BotAdvisor : IBotAdvisor
     private static double UpperBonusPotential(
         IReadOnlyDictionary<Row, int?>? cells,
         Row row,
-        int score)
+        int score,
+        GameRuleset rules)
     {
         if (cells is null) return 0;
 
@@ -167,8 +181,11 @@ public sealed partial class BotAdvisor : IBotAdvisor
             remaining = Math.Max(0, remaining - 1);
         }
 
-        double needed = 60.0 / Math.Max(1, remaining + 1);
-        double alignment = (score - needed) / 6.0;
+        if (remaining == 0)
+            return sum >= rules.NumbersBonusThreshold ? 1.5 : -1.5;
+
+        double needed = Math.Max(0, rules.NumbersBonusThreshold - sum) / remaining;
+        double alignment = (score - needed) / Math.Max(1.0, rules.ScoringDiceCount);
         return Math.Clamp(alignment, -3, 5) * (remaining <= 2 ? 1.3 : 0.8);
     }
 
@@ -176,13 +193,15 @@ public sealed partial class BotAdvisor : IBotAdvisor
         IReadOnlyDictionary<Row, int?>? cells,
         Row row,
         int score,
-        double open)
+        double open,
+        GameRuleset rules)
     {
         if (cells is null) return 0;
 
-        int ones = row == Row.Ones ? score : GetCell(cells, Row.Ones) ?? 4;
-        int max = row == Row.Max ? score : GetCell(cells, Row.Max) ?? 26;
-        int min = row == Row.Min ? score : GetCell(cells, Row.Min) ?? 9;
+        int scoringDice = rules.ScoringDiceCount;
+        int ones = row == Row.Ones ? score : GetCell(cells, Row.Ones) ?? scoringDice - 1;
+        int max = row == Row.Max ? score : GetCell(cells, Row.Max) ?? scoringDice * 6 - 4;
+        int min = row == Row.Min ? score : GetCell(cells, Row.Min) ?? scoringDice + 4;
         double potential = Math.Max(0, max - min) * Math.Max(0, ones);
         double weight = row switch
         {
@@ -241,7 +260,7 @@ public sealed partial class BotAdvisor : IBotAdvisor
         ScoringEngine engine,
         GameRuleset rules)
     {
-        string key = $"{rules.GetHashCode()}|{rollNumber}|{string.Join('.', counts)}";
+        var key = (rules, rollNumber, string.Join('.', counts));
         return ScoreCache.GetOrAdd(key, _ =>
         {
             var values = ToValues(counts);
@@ -364,7 +383,9 @@ public sealed partial class BotAdvisor : IBotAdvisor
             BotDecisionKind.StopRolling => 1.1,
             _ => 1.0
         };
+        if (value.Count < 3 || value.Games <= 0) return 0;
+
         double confidence = Math.Min(sampleConfidence, entryConfidence) * training * kindWeight;
-        return Math.Clamp(6.0 * confidence * value.Mean, -4.0, 4.0);
+        return Math.Clamp(3.0 * confidence * value.Mean, -1.5, 1.5);
     }
 }

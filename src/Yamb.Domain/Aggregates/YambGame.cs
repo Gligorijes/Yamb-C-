@@ -91,14 +91,44 @@ public sealed class YambGame
     {
         if (RollNumber == 0)
             throw new DomainException("Roll the dice first.");
-        if (RollNumber >= Rules.MaxRollsPerTurn)
-            throw new DomainException("Cannot change holds after the final roll.");
         if (dieIndex < 0 || dieIndex >= CurrentDice.Count)
             throw new ArgumentOutOfRangeException(nameof(dieIndex));
 
         var dice = CurrentDice.Dice.ToList();
-        dice[dieIndex] = dice[dieIndex].WithHeld(!dice[dieIndex].IsHeld);
+        bool wasHeld = dice[dieIndex].IsHeld;
+
+        // New holds are forbidden after the final roll. Releasing an existing
+        // hold stays allowed: it is the escape hatch for games saved before the
+        // hold guard below existed and would otherwise have no legal move.
+        if (!wasHeld && RollNumber >= Rules.MaxRollsPerTurn)
+            throw new DomainException("Cannot change holds after the final roll.");
+
+        dice[dieIndex] = dice[dieIndex].WithHeld(!wasHeld);
+
+        if (!wasHeld && dice.Any(die => die.IsHeld) && !HasMoveWhenDiceAreHeld())
+            throw new DomainException(
+                "Cannot hold this die: the Hand column would become unavailable and no other move would remain.");
+
         CurrentDice = new DiceSet(dice);
+
+        if (RollNumber >= Rules.MaxRollsPerTurn && wasHeld && CurrentDice.AllDiceThrown)
+            AllDiceThrownThisRoll = true;
+    }
+
+    private bool HasMoveWhenDiceAreHeld()
+    {
+        var context = new TurnContext(
+            Phase,
+            AnnouncedRow,
+            AllDiceThrownThisRoll: false,
+            GetDirectedRow(),
+            IsObligatoryUnlocked());
+
+        return Columns.Any(column =>
+            ColumnValidator.GetAvailableRows(
+                column,
+                CurrentPlayer.Scoresheet.GetColumnCells(column),
+                context).Count > 0);
     }
 
     public void Announce(Row row)
