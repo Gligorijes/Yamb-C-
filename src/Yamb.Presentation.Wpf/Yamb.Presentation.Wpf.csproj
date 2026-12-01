@@ -14,6 +14,7 @@
     <Product>Yamb</Product>
     <Description>Yamb dice game</Description>
     <ApplicationIcon>Assets\yamb_icon.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>

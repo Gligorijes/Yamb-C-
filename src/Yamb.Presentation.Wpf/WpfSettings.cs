@@ -52,6 +52,8 @@ public static class WpfSettings
 
     public static bool AutoCalculate { get; set; } = true;
 
+    public static bool ReduceMotion { get; set; }
+
     private static int _animationFps = DefaultAnimationFps;
 
     public static int AnimationFps
@@ -82,6 +84,7 @@ public static class WpfSettings
             CustomTheme.Normalize();
             Language = Enum.TryParse<AppLanguage>(data.Language, out var language) ? language : AppLanguage.Serbian;
             AutoCalculate = data.AutoCalculate ?? true;
+            ReduceMotion = data.ReduceMotion ?? false;
             AnimationFps = data.AnimationFps ?? DefaultAnimationFps;
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
@@ -108,6 +111,7 @@ public static class WpfSettings
                 CustomTheme = CustomTheme,
                 Language = Language.ToString(),
                 AutoCalculate = AutoCalculate,
+                ReduceMotion = ReduceMotion,
                 AnimationFps = AnimationFps
             };
 
@@ -138,6 +142,7 @@ public static class WpfSettings
         CustomTheme = CustomThemePalette.CreateDefault();
         Language = AppLanguage.Serbian;
         AutoCalculate = true;
+        ReduceMotion = false;
         AnimationFps = DefaultAnimationFps;
     }
 
@@ -156,6 +161,8 @@ public static class WpfSettings
         public string Language { get; set; } = "Serbian";
 
         public bool? AutoCalculate { get; set; }
+
+        public bool? ReduceMotion { get; set; }
 
         public int? AnimationFps { get; set; }
     }

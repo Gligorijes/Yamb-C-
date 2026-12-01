@@ -10,6 +10,7 @@ namespace Yamb.Presentation.Wpf;
 public partial class App : System.Windows.Application
 {
     private ServiceProvider? _provider;
+    private SingleInstanceGuard? _singleInstance;
 
     protected override async void OnStartup(StartupEventArgs e)
     {
@@ -22,6 +23,13 @@ public partial class App : System.Windows.Application
             ThemeManager.Apply(WpfSettings.Theme);
 
             var dataDir = WpfSettings.DataDirectory;
+            _singleInstance = SingleInstanceGuard.Create(dataDir, ActivateMainWindow);
+            if (!_singleInstance.IsFirstInstance)
+            {
+                Shutdown(0);
+                return;
+            }
+
             Directory.CreateDirectory(dataDir);
             var dbPath = Path.Combine(dataDir, "yamb.db");
 
@@ -39,11 +47,7 @@ public partial class App : System.Windows.Application
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                ErrorText.From(ex),
-                Localization.Text("L.App.StartErrorTitle"),
-                MessageBoxButton.OK,
-                MessageBoxImage.Error);
+            CrashReporter.Show(ex, "L.App.StartErrorTitle", "startup");
             Shutdown(-1);
         }
     }
@@ -51,17 +55,28 @@ public partial class App : System.Windows.Application
     protected override void OnExit(ExitEventArgs e)
     {
         WpfSettings.Save();
+        _singleInstance?.Dispose();
         _provider?.Dispose();
         base.OnExit(e);
     }
 
     private void App_DispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs e)
     {
-        MessageBox.Show(
-            ErrorText.From(e.Exception),
-            Localization.Text("L.App.ErrorTitle"),
-            MessageBoxButton.OK,
-            MessageBoxImage.Error);
+        CrashReporter.Show(e.Exception, "L.App.ErrorTitle", "dispatcher");
         e.Handled = true;
+    }
+
+    private void ActivateMainWindow()
+    {
+        if (MainWindow is not { } window) return;
+
+        if (window.WindowState == WindowState.Minimized)
+            window.WindowState = WindowState.Normal;
+
+        window.Show();
+        window.Activate();
+        window.Topmost = true;
+        window.Topmost = false;
+        window.Focus();
     }
 }

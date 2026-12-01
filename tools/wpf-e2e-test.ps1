@@ -452,6 +452,7 @@ try {
     $faceNumbers = Wait-El { Find-ById $mainEl 'FaceNumbers' }
     Check 'settings view appears' ($null -ne $faceNumbers)
     if ($faceNumbers) {
+        Check 'ko-fi support card present' ($null -ne (Wait-El { Find-ById $mainEl 'SettingsSupportKofi' }))
         Select-El $faceNumbers
         Start-Sleep -Milliseconds 500
         Check 'settings file written' (Test-Path (Join-Path $dataDir 'settings.json'))
@@ -524,6 +525,20 @@ try {
                 Start-Sleep -Milliseconds 500
                 $settingsJson = Get-Content -Raw (Join-Path $dataDir 'settings.json')
                 Check 'auto-calculate true persists' ($settingsJson -match '"AutoCalculate":true')
+            }
+
+            $reduceMotion = Wait-El { Find-ById $mainEl 'ReduceMotion' }
+            Check 'reduced motion option present' ($null -ne $reduceMotion)
+            if ($reduceMotion) {
+                $motionToggle = $reduceMotion.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+                $motionToggle.Toggle()
+                Start-Sleep -Milliseconds 500
+                $settingsJson = Get-Content -Raw (Join-Path $dataDir 'settings.json')
+                Check 'reduced motion true persists' ($settingsJson -match '"ReduceMotion":true')
+                $motionToggle.Toggle()
+                Start-Sleep -Milliseconds 500
+                $settingsJson = Get-Content -Raw (Join-Path $dataDir 'settings.json')
+                Check 'reduced motion false persists' ($settingsJson -match '"ReduceMotion":false')
             }
 
             $animationFps = Wait-El { Find-ById $mainEl 'AnimationFpsSlider' }
@@ -629,6 +644,7 @@ try {
     Check 'help page goes back' (Wait-Text $mainEl 'HelpPage' '1/5')
     $versionEl = Wait-El { Find-ById $mainEl 'HelpVersion' }
     Check 'help shows build version' ($versionEl -and $versionEl.Current.Name -match 'Release 1\.0\.0' -and $versionEl.Current.Name -match 'build 1')
+    Check 'update check button present' ($null -ne (Wait-El { Find-ById $mainEl 'HelpCheckUpdates' }))
     for ($i = 0; $i -lt 4; $i++) {
         Invoke-ById $mainEl 'HelpNext'
         Start-Sleep -Milliseconds 250
@@ -641,7 +657,7 @@ try {
     $exited = $p.WaitForExit(15000)
     Check 'app exits cleanly' $exited
     $finalSettings = if (Test-Path (Join-Path $dataDir 'settings.json')) { Get-Content -Raw (Join-Path $dataDir 'settings.json') } else { '' }
-    Check 'settings saved on exit' ($finalSettings -match '"Language":"Serbian"' -and $finalSettings -match '"AutoCalculate":true' -and $finalSettings -match '"AnimationFps":165')
+    Check 'settings saved on exit' ($finalSettings -match '"Language":"Serbian"' -and $finalSettings -match '"AutoCalculate":true' -and $finalSettings -match '"AnimationFps":165' -and $finalSettings -match '"ReduceMotion":false')
     Check 'dice count saved on exit' ($finalSettings -match '"DiceCount":5')
 
     $passed = $true

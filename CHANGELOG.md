@@ -1,5 +1,23 @@
 # Istorija verzija / Build history
 
+## [Unreleased]
+- Verzija prikazana u „Pomoć → O aplikaciji” i dalje je strogo `1.0.0`; ništa u aplikaciji ne prikazuje da je izdata nova verzija.
+- Dodata je kartica „Podrška razvoju” u podešavanjima sa dugmetom ka Ko-fi stranici; donacije su opcione i ne utiču na sadržaj igre.
+- README sada opisuje kako se može podržati razvoj projekta.
+- Ikone su preimenovane u `assets/icons` radi dosledne strukture projekta.
+- Ažurirani su EF Core i SQLitePCLRaw paketi na zakrpljene verzije (`8.0.34`, odnosno `2.1.14`) zbog CVE-2025-6965.
+- Neočekivane greške se sada upisuju u `%LOCALAPPDATA%\Yamb\logs\crash.log` i prikazuju u dijalogu sa detaljima koji se mogu kopirati; ništa se ne šalje automatski.
+- Samo jedna igra može da radi po direktorijumu podataka: pokretanje druge kopije fokusira već otvoren prozor. E2E i snimci koriste izdvojeni direktorijum, pa ne smetaju pokrenutoj igri.
+- Dodata je Per-MonitorV2 svest o DPI-ju, tako da interfejs ostaje oštar na monitorima sa različitim skaliranjem.
+- Dodata je opcija „Smanji animacije” u podešavanjima; kada je uključena, animacije se preskaču i odmah se prikazuje konačno stanje.
+- Dodata je opciona provera ažuriranja u Pomoći, putem javnog GitHub Releases API-ja; provera se pokreće samo na zahtev i ne šalje podatke igre.
+- Telemetrija se sada skraćuje u serijama umesto prepisivanja cele datoteke posle svakog događaja.
+- Instaler sada ostavlja kopiju sebe u instalacionom direktorijumu, pa uninstall radi i kada se preuzeti `YambSetup.exe` obriše; veličina uninstall unosa se računa od stvarnih fajlova.
+- `build-release.ps1` ima opciono potpisivanje koda ako je sertifikat dostupan; bez njega build ostaje nepoptisan i SmartScreen može upozoriti pri prvom pokretanju.
+- Workflow za izdanje zamenjuje samo asset na već postojećem tagu: `Yamb.exe` se uklanja, a `YambSetup.exe` se kači na `v1.0.0` bez izmene naslova, napomena ili datuma izdanja. Verzija u buildu ostaje `1.0.0`.
+- Dodati su WPF unit testovi za čiste pomoćne klase, uz zadržan prag pokrivenosti; konzolni front end je označen kao nasleđeni developerski alat.
+- Snimci u `docs/screenshots` regenerisani su sa novim podešavanjima, uključujući karticu podrške.
+
 ## [1.0.0] - 2026-11-30
 - Sprečeno je da poslednji potez ostane bez legalnog polja: zadržavanje kockica se odbija kada bi zaključalo jedino otvorenu Ručnu kolonu, a stari snimci se oporavljaju otpuštanjem zadržanih kockica na trećem bacanju — u domenu, WPF interfejsu i konzolnom/WPF botu.
 - Pomoć sada ispravno navodi `Min = 30` i opisuje i 5- i 6-kockične igre; test podaci više ne koriste zastareli `Min = 5`.

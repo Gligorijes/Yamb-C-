@@ -1,0 +1,71 @@
+name: Release asset
+
+on:
+  push:
+    tags:
+      - 'v1.0.0'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  attach-installer:
+    runs-on: windows-latest
+    env:
+      HAS_SIGNING_CERT: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 != '' }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Resolve release tag
+        id: version
+        shell: pwsh
+        run: |
+          # The published version stays 1.0.0 forever. This workflow only
+          # replaces the executable attached to the existing v1.0.0 release.
+          $tag = 'v1.0.0'
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "version=1.0.0" >> $env:GITHUB_OUTPUT
+
+      - name: Decode signing certificate
+        if: env.HAS_SIGNING_CERT == 'true'
+        shell: pwsh
+        env:
+          PFX_BASE64: ${{ secrets.WINDOWS_SIGNING_PFX_BASE64 }}
+        run: |
+          $path = Join-Path $env:RUNNER_TEMP 'yamb-signing.pfx'
+          [IO.File]::WriteAllBytes($path, [Convert]::FromBase64String($env:PFX_BASE64))
+          "YAMB_SIGNING_PFX=$path" >> $env:GITHUB_ENV
+
+      - name: Build installer
+        shell: pwsh
+        env:
+          YAMB_SIGNING_PASSWORD: ${{ secrets.WINDOWS_SIGNING_PFX_PASSWORD }}
+        run: |
+          .\tools\build-release.ps1 -Version '${{ steps.version.outputs.version }}'
+
+      - name: Replace release asset with installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          $tag = '${{ steps.version.outputs.tag }}'
+          gh release view $tag --json tagName | Out-Null
+          if ($LASTEXITCODE -ne 0) {
+            throw "Release $tag does not exist. This workflow only updates an existing release."
+          }
+
+          # v1.0.0 originally shipped the portable exe. The same release now
+          # carries the installer: tag, title, notes and date are untouched.
+          gh release delete-asset $tag 'Yamb.exe' --yes 2>$null
+          gh release delete-asset $tag 'YambSetup.exe' --yes 2>$null
+          gh release upload $tag 'artifacts\release\YambSetup.exe' --clobber

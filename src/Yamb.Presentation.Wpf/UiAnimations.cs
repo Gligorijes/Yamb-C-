@@ -9,6 +9,8 @@ public static class UiAnimations
     public static void FadeIn(FrameworkElement element, double seconds = 0.2)
     {
         element.Opacity = 1;
+        if (WpfSettings.ReduceMotion) return;
+
         var animation = AtDisplayRate(new DoubleAnimation(0, 1, TimeSpan.FromSeconds(seconds))
         {
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
@@ -23,6 +25,7 @@ public static class UiAnimations
         element.RenderTransformOrigin = new Point(0.5, 0.5);
         element.RenderTransform = scale;
         element.Opacity = 1;
+        if (WpfSettings.ReduceMotion) return;
 
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         var bounce = AtDisplayRate(new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop });
@@ -52,6 +55,7 @@ public static class UiAnimations
         var scale = new ScaleTransform(1, 1);
         element.RenderTransformOrigin = new Point(0.5, 0.5);
         element.RenderTransform = scale;
+        if (WpfSettings.ReduceMotion) return;
 
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         var animation = AtDisplayRate(new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop });
@@ -73,6 +77,11 @@ public static class UiAnimations
     {
         var transform = element.RenderTransform as TranslateTransform ?? new TranslateTransform();
         element.RenderTransform = transform;
+        if (WpfSettings.ReduceMotion)
+        {
+            transform.X = 0;
+            return;
+        }
 
         var animation = AtDisplayRate(new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop });
         animation.KeyFrames.Add(new EasingDoubleKeyFrame(0, KeyTime.FromTimeSpan(TimeSpan.Zero)));
@@ -96,6 +105,7 @@ public static class UiAnimations
         element.RenderTransformOrigin = new Point(0.5, 0.5);
         element.RenderTransform = group;
         element.Opacity = 1;
+        if (WpfSettings.ReduceMotion) return;
 
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         var fade = AtDisplayRate(new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(210))
@@ -132,12 +142,18 @@ public static class UiAnimations
     /// calibrated baseline, so the default experience stays identical.
     /// </summary>
     public static double RollScale =>
-        (double)WpfSettings.DefaultAnimationFps /
-        Math.Clamp(WpfSettings.AnimationFps, WpfSettings.MinAnimationFps, WpfSettings.MaxAnimationFps);
+        WpfSettings.ReduceMotion
+            ? 0
+            : (double)WpfSettings.DefaultAnimationFps /
+              Math.Clamp(WpfSettings.AnimationFps, WpfSettings.MinAnimationFps, WpfSettings.MaxAnimationFps);
 
     public static TimeSpan RollTime(double baselineMilliseconds) =>
-        TimeSpan.FromMilliseconds(Math.Max(16, baselineMilliseconds * RollScale));
+        WpfSettings.ReduceMotion
+            ? TimeSpan.FromMilliseconds(1)
+            : TimeSpan.FromMilliseconds(Math.Max(16, baselineMilliseconds * RollScale));
 
     public static TimeSpan RollDuration(int diceCount) =>
-        RollTime(300 + Math.Max(0, diceCount - 1) * 28);
+        WpfSettings.ReduceMotion
+            ? TimeSpan.Zero
+            : RollTime(300 + Math.Max(0, diceCount - 1) * 28);
 }

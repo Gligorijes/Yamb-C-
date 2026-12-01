@@ -314,6 +314,33 @@ public class TelemetryTests
     }
 
     [Fact]
+    public async Task JsonlEventLog_TrimsInBatchesInsteadOfOnEveryAppend()
+    {
+        string path = NewPath("batched.jsonl");
+        try
+        {
+            var log = new JsonlEventLog(path, maxLines: 100);
+            for (int i = 1; i <= 101; i++)
+                await log.AppendAsync(new { Value = i });
+
+            var lines = await File.ReadAllLinesAsync(path);
+            lines.Should().HaveCount(101);
+
+            for (int i = 102; i <= 111; i++)
+                await log.AppendAsync(new { Value = i });
+
+            lines = await File.ReadAllLinesAsync(path);
+            lines.Should().HaveCount(100);
+            lines[^1].Should().Contain("\"Value\":111");
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+            if (File.Exists(path + ".tmp")) File.Delete(path + ".tmp");
+        }
+    }
+
+    [Fact]
     public async Task JsonFileAnalyticsService_WritesNamedEvents()
     {
         string path = NewPath("analytics.jsonl");

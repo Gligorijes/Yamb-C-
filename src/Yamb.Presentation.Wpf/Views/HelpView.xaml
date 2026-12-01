@@ -85,6 +85,31 @@
                                        AutomationProperties.AutomationId="HelpVersion" />
                         </StackPanel>
                     </Border>
+
+                    <Button x:Name="CheckUpdatesButton"
+                            Content="{DynamicResource L.Help.CheckUpdates}"
+                            Style="{StaticResource DialogButtonStyle}"
+                            HorizontalAlignment="Stretch"
+                            Margin="0,8,0,0"
+                            Click="OnCheckUpdatesClick"
+                            AutomationProperties.AutomationId="HelpCheckUpdates" />
+
+                    <TextBlock x:Name="UpdateStatusText"
+                               FontSize="11"
+                               Foreground="{DynamicResource MutedTextBrush}"
+                               TextWrapping="Wrap"
+                               Margin="6,8,0,0"
+                               Visibility="Collapsed"
+                               AutomationProperties.AutomationId="HelpUpdateStatus" />
+
+                    <Button x:Name="OpenUpdateButton"
+                            Content="{DynamicResource L.Help.OpenUpdate}"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            HorizontalAlignment="Stretch"
+                            Margin="0,8,0,0"
+                            Visibility="Collapsed"
+                            Click="OnOpenUpdateClick"
+                            AutomationProperties.AutomationId="HelpOpenUpdate" />
                 </StackPanel>
             </Border>
 

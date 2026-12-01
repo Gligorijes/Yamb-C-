@@ -61,6 +61,16 @@ internal static class Program
             WriteResource("Yamb.exe", exePath);
             WriteResource("LICENSE.txt", Path.Combine(fullPath, LicenseFileName));
 
+            // Keep a copy of the uninstaller next to the game so uninstalling
+            // keeps working after the downloaded setup file is deleted.
+            string installedSetup = Path.Combine(fullPath, "YambSetup.exe");
+            string? currentProcess = Environment.ProcessPath;
+            if (!string.IsNullOrWhiteSpace(currentProcess) &&
+                !string.Equals(Path.GetFullPath(currentProcess), Path.GetFullPath(installedSetup), StringComparison.OrdinalIgnoreCase))
+            {
+                File.Copy(currentProcess, installedSetup, overwrite: true);
+            }
+
             string startMenu = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 "Microsoft", "Windows", "Start Menu", "Programs");
@@ -74,7 +84,7 @@ internal static class Program
                     CreateShortcut(Path.Combine(desktop, "Yamb.lnk"), exePath, fullPath);
             }
 
-            WriteUninstallRegistry(fullPath);
+            WriteUninstallRegistry(fullPath, installedSetup);
 
             if (!silent)
                 MessageBox.Show(
@@ -127,6 +137,13 @@ internal static class Program
             string license = Path.Combine(directory, LicenseFileName);
             if (File.Exists(license)) File.Delete(license);
 
+            string installedSetup = Path.Combine(directory, "YambSetup.exe");
+            if (File.Exists(installedSetup) &&
+                !string.Equals(Path.GetFullPath(installedSetup), Path.GetFullPath(Environment.ProcessPath ?? ""), StringComparison.OrdinalIgnoreCase))
+            {
+                File.Delete(installedSetup);
+            }
+
             string startMenu = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 "Microsoft", "Windows", "Start Menu", "Programs", "Yamb.lnk");
@@ -139,8 +156,7 @@ internal static class Program
 
             Registry.CurrentUser.DeleteSubKeyTree(UninstallKey, throwOnMissingSubKey: false);
 
-            if (!Directory.EnumerateFileSystemEntries(directory).Any())
-                Directory.Delete(directory);
+            ScheduleSelfCleanup(directory);
 
             if (!silent)
                 MessageBox.Show(
@@ -167,17 +183,58 @@ internal static class Program
         stream.CopyTo(file);
     }
 
-    private static void WriteUninstallRegistry(string installDirectory)
+    private static void WriteUninstallRegistry(string installDirectory, string uninstallerPath)
     {
         using var key = Registry.CurrentUser.CreateSubKey(UninstallKey)
             ?? throw new InvalidOperationException("Ne mogu da upišem uninstall podatke.");
         key.SetValue("DisplayName", "Yamb");
-        key.SetValue("DisplayVersion", Assembly.GetExecutingAssembly()
-            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "1.0.0");
+        string version = Assembly.GetExecutingAssembly()
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "1.0.0";
+        int metadata = version.IndexOf('+');
+        if (metadata >= 0) version = version[..metadata];
+        key.SetValue("DisplayVersion", version);
         key.SetValue("Publisher", "Yamb");
         key.SetValue("InstallLocation", installDirectory);
-        key.SetValue("UninstallString", $"\"{Environment.ProcessPath}\" --uninstall");
-        key.SetValue("EstimatedSize", (int)(new FileInfo(Environment.ProcessPath ?? "").Length / 1024), RegistryValueKind.DWord);
+        key.SetValue("UninstallString", $"\"{uninstallerPath}\" --uninstall");
+        key.SetValue("EstimatedSize", EstimateInstalledSize(installDirectory), RegistryValueKind.DWord);
+    }
+
+    private static int EstimateInstalledSize(string installDirectory)
+    {
+        try
+        {
+            long total = Directory.EnumerateFiles(installDirectory, "*", SearchOption.AllDirectories)
+                .Sum(file => new FileInfo(file).Length);
+            return (int)Math.Max(1, total / 1024);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return 1;
+        }
+    }
+
+    private static void ScheduleSelfCleanup(string installDirectory)
+    {
+        string? processPath = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(processPath)) return;
+
+        try
+        {
+            // The uninstaller cannot delete the file it is running from. Let a
+            // short-lived hidden shell remove it (and the now-empty folder)
+            // after this process exits.
+            string command = $"/c timeout /t 2 /nobreak >nul & del /f /q \"{processPath}\" & rmdir \"{installDirectory}\" 2>nul";
+            Process.Start(new ProcessStartInfo("cmd.exe", command)
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                WindowStyle = ProcessWindowStyle.Hidden
+            });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            // Leaving the uninstaller behind is harmless; the game is removed.
+        }
     }
 
     private static void CreateShortcut(string shortcutPath, string targetPath, string workingDirectory)

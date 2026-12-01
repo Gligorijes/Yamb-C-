@@ -25,7 +25,9 @@
                        Margin="0,6,0,0" />
         </StackPanel>
 
-        <ScrollViewer Grid.Row="1"
+        <ScrollViewer x:Name="SettingsScroll"
+                      Grid.Row="1"
+                      AutomationProperties.AutomationId="SettingsScroll"
                       Margin="0,20,0,0"
                       Padding="0,0,4,0"
                       VerticalScrollBarVisibility="Auto"
@@ -288,6 +290,23 @@
                                        Margin="0,8,0,0"
                                        TextWrapping="Wrap" />
 
+                            <TextBlock Text="{DynamicResource L.Settings.ReduceMotion}"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource MutedTextBrush}"
+                                       Margin="0,16,0,0" />
+
+                            <CheckBox x:Name="ReduceMotionCheck"
+                                      Margin="0,10,0,0"
+                                      Checked="OnReduceMotionChanged"
+                                      Unchecked="OnReduceMotionChanged"
+                                      AutomationProperties.AutomationId="ReduceMotion">
+                                <TextBlock Text="{DynamicResource L.Settings.ReduceMotionOption}"
+                                           TextWrapping="Wrap"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource MutedTextBrush}" />
+                            </CheckBox>
+
                             <Border Background="{DynamicResource SurfaceAltBrush}"
                                     BorderBrush="{DynamicResource BorderBrush}"
                                     BorderThickness="1"
@@ -436,6 +455,62 @@
                         </StackPanel>
                     </Border>
                 </Grid>
+                <Border x:Name="SupportCard"
+                        Margin="0,18,0,0"
+                        Padding="24,20"
+                        Background="{DynamicResource PanelGradientBrush}"
+                        BorderBrush="{DynamicResource BorderBrush}"
+                        BorderThickness="1"
+                        CornerRadius="18"
+                        Effect="{StaticResource CardShadow}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+
+                        <Border Width="52"
+                                Height="52"
+                                CornerRadius="16"
+                                Background="#1FFF5E5B"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="&#x2665;"
+                                       FontFamily="Segoe UI Symbol"
+                                       FontSize="24"
+                                       Foreground="#FF5E5B"
+                                       HorizontalAlignment="Center"
+                                       VerticalAlignment="Center" />
+                        </Border>
+
+                        <StackPanel Grid.Column="1"
+                                    Margin="16,0,20,0"
+                                    VerticalAlignment="Center">
+                            <TextBlock Text="{DynamicResource L.Settings.SupportEyebrow}"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource MutedTextBrush}" />
+                            <TextBlock Text="{DynamicResource L.Settings.SupportTitle}"
+                                       FontSize="15"
+                                       FontWeight="SemiBold"
+                                       Foreground="{DynamicResource TextBrush}"
+                                       Margin="0,5,0,0" />
+                            <TextBlock Text="{DynamicResource L.Settings.SupportText}"
+                                       FontSize="12"
+                                       Foreground="{DynamicResource MutedTextBrush}"
+                                       TextWrapping="Wrap"
+                                       Margin="0,4,0,0" />
+                        </StackPanel>
+
+                        <Button Grid.Column="2"
+                                Content="{DynamicResource L.Settings.SupportButton}"
+                                Style="{StaticResource KofiButtonStyle}"
+                                VerticalAlignment="Center"
+                                Click="OnSupportClick"
+                                AutomationProperties.AutomationId="SettingsSupportKofi"
+                                AutomationProperties.Name="{DynamicResource L.Settings.SupportButton}" />
+                    </Grid>
+                </Border>
             </StackPanel>
         </ScrollViewer>
 

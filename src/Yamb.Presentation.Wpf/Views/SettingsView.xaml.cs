@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System.Diagnostics;
+using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -10,6 +11,8 @@ namespace Yamb.Presentation.Wpf.Views;
 
 public partial class SettingsView : UserControl
 {
+    private const string KofiUrl = "https://ko-fi.com/gligorijes";
+
     private readonly Action _onBack;
     private readonly Effect _dieShadow;
     private readonly Thickness _dieMargin = new(4);
@@ -512,6 +515,7 @@ public partial class SettingsView : UserControl
         LanguageSerbianRadio.IsChecked = WpfSettings.Language == AppLanguage.Serbian;
         LanguageEnglishRadio.IsChecked = WpfSettings.Language == AppLanguage.English;
         AutoCalculateCheck.IsChecked = WpfSettings.AutoCalculate;
+        ReduceMotionCheck.IsChecked = WpfSettings.ReduceMotion;
         DiceFiveRadio.IsChecked = WpfSettings.DiceCount == 5;
         DiceSixRadio.IsChecked = WpfSettings.DiceCount == 6;
         SizeSlider.Value = WpfSettings.DieSize;
@@ -576,6 +580,14 @@ public partial class SettingsView : UserControl
         if (!_loaded) return;
 
         WpfSettings.AutoCalculate = AutoCalculateCheck.IsChecked == true;
+        SaveSettings();
+    }
+
+    private void OnReduceMotionChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_loaded) return;
+
+        WpfSettings.ReduceMotion = ReduceMotionCheck.IsChecked == true;
         SaveSettings();
     }
 
@@ -667,6 +679,23 @@ public partial class SettingsView : UserControl
                 Window.GetWindow(this),
                 Localization.Format("L.Settings.SaveError", WpfSettings.LastError ?? ""),
                 Localization.Text("L.Settings.SaveErrorTitle"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private void OnSupportClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(KofiUrl) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            MessageBox.Show(
+                Window.GetWindow(this),
+                Localization.Format("L.Settings.SupportOpenError", KofiUrl),
+                Localization.Text("L.Settings.SupportOpenErrorTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }
