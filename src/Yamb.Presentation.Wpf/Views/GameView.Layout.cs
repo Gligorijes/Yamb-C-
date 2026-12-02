@@ -48,7 +48,7 @@ public partial class GameView : UserControl
         var grid = new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
         grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(22) });
-        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(460) });
+        grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(360) });
 
         var sheet = BuildSheetCard(0);
         var sheetHost = BuildSheetHost(sheet, SingleSheetWidth, SheetNaturalHeight);
