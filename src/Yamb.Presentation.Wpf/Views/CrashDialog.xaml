@@ -9,7 +9,7 @@
         WindowStartupLocation="CenterOwner"
         ShowInTaskbar="False"
         Background="{DynamicResource BackgroundBrush}"
-        FontFamily="Segoe UI">
+        FontFamily="{StaticResource AppFontFamily}">
     <Grid Margin="26,22">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />

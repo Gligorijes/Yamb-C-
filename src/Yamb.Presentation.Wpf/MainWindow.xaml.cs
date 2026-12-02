@@ -1,4 +1,5 @@
-﻿using System.Windows;
+﻿using System.Diagnostics;
+using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -14,6 +15,8 @@ namespace Yamb.Presentation.Wpf;
 
 public partial class MainWindow : Window
 {
+    private const string KofiUrl = "https://ko-fi.com/gligorijes";
+
     private readonly IGameService _gameService;
     private readonly ILeaderboardService _leaderboardService;
     private readonly IBotAdvisor _botAdvisor;
@@ -87,8 +90,55 @@ public partial class MainWindow : Window
     {
         _breadcrumbKey = breadcrumbKey;
         BreadcrumbText.Text = Localization.Text(breadcrumbKey);
+        SetActiveNav(breadcrumbKey);
         PageHost.Content = view;
         UiAnimations.SlideIn(view);
+    }
+
+    private void SetActiveNav(string breadcrumbKey)
+    {
+        Button? active = breadcrumbKey switch
+        {
+            "L.Nav.Menu" => NavHome,
+            "L.Nav.NewGame" => NavNewGame,
+            "L.Nav.SavedGames" => NavSaved,
+            "L.Nav.Leaderboard" => NavLeaderboard,
+            "L.Nav.Settings" => NavSettings,
+            "L.Nav.Help" => NavHelp,
+            _ => null
+        };
+
+        foreach (var button in new[] { NavHome, NavNewGame, NavSaved, NavLeaderboard, NavSettings, NavHelp })
+            button.Tag = ReferenceEquals(button, active) ? "active" : null;
+    }
+
+    private void OnNavHomeClick(object sender, RoutedEventArgs e) => GoMenu();
+
+    private void OnNavNewGameClick(object sender, RoutedEventArgs e) => OnNewGameRequested();
+
+    private void OnNavSavedClick(object sender, RoutedEventArgs e) => OnResumeRequested();
+
+    private void OnNavLeaderboardClick(object sender, RoutedEventArgs e) => OnLeaderboardRequested();
+
+    private void OnNavSettingsClick(object sender, RoutedEventArgs e) => OnSettingsRequested();
+
+    private void OnNavHelpClick(object sender, RoutedEventArgs e) => OnHelpRequested();
+
+    private void OnNavSupportClick(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo(KofiUrl) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            MessageBox.Show(
+                this,
+                Localization.Format("L.Settings.SupportOpenError", KofiUrl),
+                Localization.Text("L.Settings.SupportOpenErrorTitle"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
     }
 
     private void OnNewGameRequested()
@@ -218,6 +268,8 @@ public partial class MainWindow : Window
             Topmost = true;
             WindowState = WindowState.Maximized;
             _isFullscreen = true;
+            NavRail.Visibility = Visibility.Collapsed;
+            PageHost.Margin = new Thickness(24, 16, 24, 20);
             FullscreenButton.Content = "\uE73F";
             FullscreenButton.ToolTip = Localization.Text("L.Main.ExitFullscreen");
             return;
@@ -227,6 +279,8 @@ public partial class MainWindow : Window
         WindowState = WindowState.Normal;
         WindowState = _previousState;
         _isFullscreen = false;
+        NavRail.Visibility = Visibility.Visible;
+        PageHost.Margin = new Thickness(28, 18, 28, 24);
         FullscreenButton.Content = "\uE740";
         FullscreenButton.ToolTip = Localization.Text("L.Main.Fullscreen");
     }

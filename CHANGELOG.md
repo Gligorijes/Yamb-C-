@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 - Verzija prikazana u „Pomoć → O aplikaciji” i dalje je strogo `1.0.0`; ništa u aplikaciji ne prikazuje da je izdata nova verzija.
+- Redizajniran je WPF interfejs: novi shell sa levom navigacionom trakom, ujednačena zaglavlja i kartice na svim ekranima, osveženi meni, podešavanja, pomoć, rezultati, sačuvane partije i ekran partije, uz očuvane tokove i UIA identifikatore.
 - Dodata je kartica „Podrška razvoju” u podešavanjima sa dugmetom ka Ko-fi stranici; donacije su opcione i ne utiču na sadržaj igre.
 - README sada opisuje kako se može podržati razvoj projekta.
 - Ikone su preimenovane u `assets/icons` radi dosledne strukture projekta.

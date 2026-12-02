@@ -1,7 +1,7 @@
 ﻿<UserControl x:Class="Yamb.Presentation.Wpf.Views.MenuView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             FontFamily="Segoe UI">
+             FontFamily="{StaticResource AppFontFamily}">
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -9,19 +9,10 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0">
-            <TextBlock Text="{DynamicResource L.Menu.Eyebrow}"
-                       FontSize="11"
-                       FontWeight="Bold"
-                       Foreground="{DynamicResource MutedTextBrush}" />
-            <TextBlock Text="{DynamicResource L.Menu.Title}"
-                       FontSize="34"
-                       FontWeight="Bold"
-                       Foreground="{DynamicResource TextBrush}"
-                       Margin="0,8,0,0" />
-            <TextBlock Text="{DynamicResource L.Menu.Subtitle}"
-                       FontSize="12.5"
-                       Foreground="{DynamicResource MutedTextBrush}"
-                       Margin="0,7,0,0" />
+            <TextBlock Text="{DynamicResource L.Menu.Eyebrow}" Style="{StaticResource PageOverlineStyle}" />
+            <TextBlock Text="{DynamicResource L.Menu.Title}" Style="{StaticResource PageTitleStyle}" />
+            <TextBlock Text="{DynamicResource L.Menu.Subtitle}" Style="{StaticResource PageSubtitleStyle}" />
+            <Border Style="{StaticResource PageAccentBarStyle}" />
         </StackPanel>
 
         <StackPanel Grid.Row="1"

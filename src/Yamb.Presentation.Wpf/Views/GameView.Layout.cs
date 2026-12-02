@@ -250,7 +250,7 @@ public partial class GameView : UserControl
             Background = _sheetFrameBrush,
             BorderBrush = _borderBrush,
             BorderThickness = new Thickness(1),
-            CornerRadius = new CornerRadius(11),
+            CornerRadius = new CornerRadius(14),
             Padding = new Thickness(4),
             Child = sheetGrid
         };
@@ -280,7 +280,7 @@ public partial class GameView : UserControl
         var resultStrip = new Border
         {
             Background = _sumBandBrush,
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = new CornerRadius(16),
             Padding = new Thickness(14, 7, 14, 7),
             Margin = new Thickness(0, 10, 0, 0),
             Child = footer
@@ -557,7 +557,7 @@ public partial class GameView : UserControl
         Background = _panelGradientBrush,
         BorderBrush = _borderBrush,
         BorderThickness = new Thickness(1),
-        CornerRadius = new CornerRadius(18),
+        CornerRadius = new CornerRadius(22),
         Padding = padding,
         Effect = _cardShadow,
         Child = content,
