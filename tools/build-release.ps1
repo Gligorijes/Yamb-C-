@@ -11,7 +11,10 @@ param(
 $ErrorActionPreference = 'Stop'
 
 if ([string]::IsNullOrWhiteSpace($Dotnet)) {
-    if ($env:DOTNET_ROOT) { $Dotnet = $env:DOTNET_ROOT }
+    if ($env:DOTNET_ROOT) {
+        $candidate = Join-Path $env:DOTNET_ROOT 'dotnet.exe'
+        $Dotnet = if (Test-Path -LiteralPath $candidate) { $candidate } else { 'dotnet' }
+    }
     else { $Dotnet = 'dotnet' }
 }
 

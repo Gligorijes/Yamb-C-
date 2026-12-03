@@ -1,6 +1,8 @@
 # Istorija verzija / Build history
 
 ## [Unreleased]
+- Ispravljeno je da release workflow ispravno pronađe `dotnet` na CI runneru kada je `DOTNET_ROOT` postavljen.
+- E2E fullscreen provera više ne zahteva ćelije veće od 40 px na malim rezolucijama; provera čitljivosti se izvodi na desktopima od 1600×900 i većim.
 
 ## [1.1.0] - 2026-12-03
 - Verzija je podignuta na `1.1.0` i prikazuje se u „Pomoć → O aplikaciji”; novo izdanje nosi samo `YambSetup.exe`, dok `v1.0.0` ostaje netaknut.

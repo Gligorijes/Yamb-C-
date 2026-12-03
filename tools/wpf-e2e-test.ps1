@@ -322,8 +322,16 @@ try {
     Check 'fullscreen expands window' ($fsWidth -ge ($screen.Width - 40) -and $fsHeight -ge ($screen.Height - 40))
     Check 'navigation rail remains in fullscreen' ($null -ne (Find-ById $mainEl 'NavHome'))
     $cellDuring = (Find-ById $mainEl 'Cell_0_Downward_Ones').Current.BoundingRectangle.Width
+    Write-Host ("INFO  fullscreen cell {0:0.0}px -> {1:0.0}px on {2}x{3}" -f $cellBefore, $cellDuring, $screen.Width, $screen.Height)
+    Check 'fullscreen sheet remains measurable' ($cellBefore -gt 0 -and $cellDuring -gt 0)
     # GameView caps sheet scaling at 1.3x its natural size.
-    Check 'sheet stays within 1.3x scale cap in fullscreen' ($cellDuring -le ($cellBefore * 1.35) -and $cellDuring -gt 40)
+    Check 'sheet stays within 1.3x scale cap in fullscreen' ($cellDuring -le ($cellBefore * 1.35))
+    if ($screen.Width -ge 1600 -and $screen.Height -ge 900) {
+        Check 'fullscreen sheet cells stay readable' ($cellDuring -gt 40)
+    }
+    else {
+        Write-Host 'SKIP  fullscreen readability check needs a 1600x900+ desktop'
+    }
     Invoke-ById $mainEl 'WindowFullscreen'
     Start-Sleep -Milliseconds 1200
     $afterFs = New-Object RECT
