@@ -25,13 +25,13 @@ public class BuildInfoTests
     [Fact]
     public void Version_ComesFromAssemblyMetadata()
     {
-        BuildInfo.Version.Should().Be("1.0.0");
+        BuildInfo.Version.Should().Be("1.1.0");
     }
 
     [Fact]
     public void Display_ShowsStageAndBuildNumber()
     {
-        BuildInfo.Display.Should().StartWith("Release 1.0.0");
+        BuildInfo.Display.Should().StartWith("Release 1.1.0");
         BuildInfo.Display.Should().Contain("build");
         BuildInfo.BuildNumber.Should().BeGreaterThanOrEqualTo(0);
     }

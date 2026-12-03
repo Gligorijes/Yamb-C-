@@ -1,7 +1,9 @@
 # Istorija verzija / Build history
 
 ## [Unreleased]
-- Verzija prikazana u „Pomoć → O aplikaciji” i dalje je strogo `1.0.0`; ništa u aplikaciji ne prikazuje da je izdata nova verzija.
+
+## [1.1.0] - 2026-12-03
+- Verzija je podignuta na `1.1.0` i prikazuje se u „Pomoć → O aplikaciji”; novo izdanje nosi samo `YambSetup.exe`, dok `v1.0.0` ostaje netaknut.
 - Redizajniran je WPF interfejs: novi shell sa levom navigacionom trakom, ujednačena zaglavlja i kartice na svim ekranima, osveženi meni, podešavanja, pomoć, rezultati, sačuvane partije i ekran partije, uz očuvane tokove i UIA identifikatore.
 - Ispravljeno je da se sadržaj menija sekao preko navigacione trake, kao i da je skrovita traka u celom ekranu i dalje ostavljala prazan prostor.
 - Uklonjene su dekorativne pilule i prateći tekst iz menija i zaglavlja partije; navigaciona traka sada ostaje vidljiva u celom ekranu, a sadržaj se širi sa prozorom.
@@ -17,7 +19,7 @@
 - Telemetrija se sada skraćuje u serijama umesto prepisivanja cele datoteke posle svakog događaja.
 - Instaler sada ostavlja kopiju sebe u instalacionom direktorijumu, pa uninstall radi i kada se preuzeti `YambSetup.exe` obriše; veličina uninstall unosa se računa od stvarnih fajlova.
 - `build-release.ps1` ima opciono potpisivanje koda ako je sertifikat dostupan; bez njega build ostaje nepoptisan i SmartScreen može upozoriti pri prvom pokretanju.
-- Workflow za izdanje zamenjuje samo asset na već postojećem tagu: `Yamb.exe` se uklanja, a `YambSetup.exe` se kači na `v1.0.0` bez izmene naslova, napomena ili datuma izdanja. Verzija u buildu ostaje `1.0.0`.
+- Workflow za izdanje objavljuje `v1.1.0` sa samo `YambSetup.exe` assetom; prethodni `v1.0.0` release, tag, naslov, napomene i datum ostaju nepromenjeni.
 - Dodati su WPF unit testovi za čiste pomoćne klase, uz zadržan prag pokrivenosti; konzolni front end je označen kao nasleđeni developerski alat.
 - Snimci u `docs/screenshots` regenerisani su sa novim podešavanjima, uključujući karticu podrške.
 

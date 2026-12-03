@@ -146,15 +146,15 @@ The build script produces two self-contained Windows x64 artifacts locally:
 Build both with:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools/build-release.ps1 -Version 1.0.0
+powershell -ExecutionPolicy Bypass -File tools/build-release.ps1 -Version 1.1.0
 ```
 
 Artifacts and their SHA-256 hashes are printed at the end and written to `artifacts/release`. Use `-SkipTests` only when re-publishing an already verified build.
 
-The published `v1.0.0` GitHub release carries **only `YambSetup.exe`**; the portable executable on that release was replaced by the installer without changing the tag, title, notes or date. `.github/workflows/release.yml` rebuilds the installer for the existing `v1.0.0` tag and replaces that asset; it never creates a new release or a new version.
+The published `v1.1.0` GitHub release carries **only `YambSetup.exe`**. The previous `v1.0.0` release stays exactly as it was. `.github/workflows/release.yml` builds and attaches just the installer to the new tag; no portable executable is uploaded.
 
 Code signing is optional: set `YAMB_SIGNING_PFX` and `YAMB_SIGNING_PASSWORD` (plus optional `YAMB_TIMESTAMP_URL` / `SIGNTOOL_PATH`) to sign both executables when a certificate is available. In CI, use the `WINDOWS_SIGNING_PFX_BASE64` and `WINDOWS_SIGNING_PFX_PASSWORD` secrets. Without a certificate the build stays unsigned and Windows SmartScreen may warn on first run.
 
 ## Versioning
 
-The version shown under **Help > About** comes from assembly metadata and is `1.0.0` for this release. Build history is documented in [CHANGELOG.md](CHANGELOG.md).
+The version shown under **Help > About** comes from assembly metadata and is `1.1.0` for this release. Build history is documented in [CHANGELOG.md](CHANGELOG.md).
