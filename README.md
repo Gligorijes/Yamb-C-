@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Gligorijes/Yamb-C-/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Gligorijes/Yamb-C-/actions/workflows/ci.yml)
 
-A modern Windows implementation of the Balkan dice game **Yamb**, built with .NET 8 and WPF.
+A modern Windows implementation of the Balkan dice game **Yamb**, built with .NET 10 and WPF.
 
 ![Yamb game view](docs/screenshots/06-game-light.png)
 
@@ -82,7 +82,7 @@ The solution follows a Clean Architecture layout:
 ## Requirements
 
 - Windows 10 or newer.
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+- [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ## Build and run
 
@@ -146,15 +146,15 @@ The build script produces two self-contained Windows x64 artifacts locally:
 Build both with:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File tools/build-release.ps1 -Version 1.1.0
+powershell -ExecutionPolicy Bypass -File tools/build-release.ps1 -Version 1.2.0
 ```
 
 Artifacts and their SHA-256 hashes are printed at the end and written to `artifacts/release`. Use `-SkipTests` only when re-publishing an already verified build.
 
-The published `v1.1.0` GitHub release carries **only `YambSetup.exe`**. The previous `v1.0.0` release stays exactly as it was. `.github/workflows/release.yml` builds and attaches just the installer to the new tag; no portable executable is uploaded.
+The release workflow is tag-driven: pushing a tag such as `v1.2.0` builds and attaches **only `YambSetup.exe`**. The frozen `v1.0.0` release stays exactly as it was, and no portable executable is uploaded to new releases. See [docs/RELEASE.md](docs/RELEASE.md) for the full checklist.
 
-Code signing is optional: set `YAMB_SIGNING_PFX` and `YAMB_SIGNING_PASSWORD` (plus optional `YAMB_TIMESTAMP_URL` / `SIGNTOOL_PATH`) to sign both executables when a certificate is available. In CI, use the `WINDOWS_SIGNING_PFX_BASE64` and `WINDOWS_SIGNING_PFX_PASSWORD` secrets. Without a certificate the build stays unsigned and Windows SmartScreen may warn on first run.
+Code signing is optional: set `YAMB_SIGNING_PFX` and `YAMB_SIGNING_PASSWORD` (plus optional `YAMB_TIMESTAMP_URL` / `SIGNTOOL_PATH`) to sign both executables when a certificate is available. In CI, use the `WINDOWS_SIGNING_PFX_BASE64` and `WINDOWS_SIGNING_PFX_PASSWORD` secrets, or Azure Trusted Signing. Without a certificate the build stays unsigned and Windows SmartScreen may warn on first run.
 
 ## Versioning
 
-The version shown under **Help > About** comes from assembly metadata and is `1.1.0` for this release. Build history is documented in [CHANGELOG.md](CHANGELOG.md).
+The version shown under **Help > About** comes from assembly metadata and is `1.2.0` for this release. Build history is documented in [CHANGELOG.md](CHANGELOG.md).

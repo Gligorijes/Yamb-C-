@@ -1,6 +1,14 @@
 # Istorija verzija / Build history
 
 ## [Unreleased]
+
+## [1.2.0] - 2026-12-03
+- Aplikacija je prebačena sa .NET 8 (čija je LTS podrška istekla 10. novembra 2026) na **.NET 10 LTS**; svi projekti, testovi, instalater i CI sada ciljaju `net10.0` / `net10.0-windows`.
+- Microsoft.Extensions i EF Core paketi su podignuti na `10.0.15`, a SDK je pinovan kroz `global.json`.
+- Release workflow je sada tag-driven: svaki tag oblika `v<major>.<minor>.<patch>` sam pravi izdanje, proverava da se verzija poklapa sa projektom i kači samo `YambSetup.exe`. Ručno pokretanje prima tag kao ulaz.
+- Workflow odbija da menja zamrznuti `v1.0.0` release i nikada ne kači prenosivi `Yamb.exe`.
+- Tag `v1.1.0` je pomeren na commit sa kojeg je installer za to izdanje stvarno napravljen.
+- Dodata je `docs/RELEASE.md` sa procedurom izdanja i uputstvom za potpisivanje (PFX ili Azure Trusted Signing).
 - Ispravljeno je da release workflow ispravno pronađe `dotnet` na CI runneru kada je `DOTNET_ROOT` postavljen.
 - E2E fullscreen provera više ne zahteva ćelije veće od 40 px na malim rezolucijama; provera čitljivosti se izvodi na desktopima od 1600×900 i većim.
 

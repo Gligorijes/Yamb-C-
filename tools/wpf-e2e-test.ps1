@@ -38,7 +38,7 @@ public static class Win32Enum {
 "@
 
 $repoRoot = Split-Path -Parent $PSScriptRoot
-$exe = Join-Path $repoRoot 'src\Yamb.Presentation.Wpf\bin\Release\net8.0-windows\Yamb.Presentation.Wpf.exe'
+$exe = Join-Path $repoRoot 'src\Yamb.Presentation.Wpf\bin\Release\net10.0-windows\Yamb.Presentation.Wpf.exe'
 
 function Get-AppWindows([int]$procId) {
     [Win32Enum]::WindowsOf([uint32]$procId) | ForEach-Object {
@@ -651,7 +651,7 @@ try {
     Invoke-ById $mainEl 'HelpPrev'
     Check 'help page goes back' (Wait-Text $mainEl 'HelpPage' '1/5')
     $versionEl = Wait-El { Find-ById $mainEl 'HelpVersion' }
-    Check 'help shows build version' ($versionEl -and $versionEl.Current.Name -match 'Release 1\.1\.0' -and $versionEl.Current.Name -match 'build 1')
+    Check 'help shows build version' ($versionEl -and $versionEl.Current.Name -match 'Release 1\.2\.0' -and $versionEl.Current.Name -match 'build 1')
     Check 'update check button present' ($null -ne (Wait-El { Find-ById $mainEl 'HelpCheckUpdates' }))
     for ($i = 0; $i -lt 4; $i++) {
         Invoke-ById $mainEl 'HelpNext'

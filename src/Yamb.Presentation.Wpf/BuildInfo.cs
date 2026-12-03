@@ -22,7 +22,7 @@ public static class BuildInfo
             .InformationalVersion;
 
         if (string.IsNullOrWhiteSpace(informational))
-            return Assembly.GetName().Version?.ToString() ?? "1.1.0";
+            return Assembly.GetName().Version?.ToString() ?? "1.2.0";
 
         int metadataIndex = informational.IndexOf('+');
         return metadataIndex >= 0 ? informational[..metadataIndex] : informational;
