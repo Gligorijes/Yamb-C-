@@ -320,6 +320,7 @@ try {
     $fsWidth = $duringFs.Right - $duringFs.Left
     $fsHeight = $duringFs.Bottom - $duringFs.Top
     Check 'fullscreen expands window' ($fsWidth -ge ($screen.Width - 40) -and $fsHeight -ge ($screen.Height - 40))
+    Check 'navigation rail remains in fullscreen' ($null -ne (Find-ById $mainEl 'NavHome'))
     $cellDuring = (Find-ById $mainEl 'Cell_0_Downward_Ones').Current.BoundingRectangle.Width
     # GameView caps sheet scaling at 1.3x its natural size.
     Check 'sheet stays within 1.3x scale cap in fullscreen' ($cellDuring -le ($cellBefore * 1.35) -and $cellDuring -gt 40)
@@ -576,7 +577,6 @@ try {
 
         Invoke-ById $mainEl 'SettingsBack'
         Check 'settings returns to menu' ($null -ne (Wait-El { Find-ById $mainEl 'MenuNewGame' }))
-        Check 'menu shows five dice chip' ($null -ne (Wait-El { Find-In $mainEl '5 kockica' }))
 
         Invoke-ById $mainEl 'MenuNewGame'
         Check 'five dice new game opens' ($null -ne (Wait-El { Find-ById $mainEl 'ColumnSeven' }))

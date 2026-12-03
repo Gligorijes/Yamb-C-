@@ -268,8 +268,6 @@ public partial class MainWindow : Window
             Topmost = true;
             WindowState = WindowState.Maximized;
             _isFullscreen = true;
-            NavRail.Visibility = Visibility.Collapsed;
-            PageHost.Margin = new Thickness(24, 16, 24, 20);
             FullscreenButton.Content = "\uE73F";
             FullscreenButton.ToolTip = Localization.Text("L.Main.ExitFullscreen");
             return;
@@ -279,8 +277,6 @@ public partial class MainWindow : Window
         WindowState = WindowState.Normal;
         WindowState = _previousState;
         _isFullscreen = false;
-        NavRail.Visibility = Visibility.Visible;
-        PageHost.Margin = new Thickness(28, 18, 28, 24);
         FullscreenButton.Content = "\uE740";
         FullscreenButton.ToolTip = Localization.Text("L.Main.Fullscreen");
     }

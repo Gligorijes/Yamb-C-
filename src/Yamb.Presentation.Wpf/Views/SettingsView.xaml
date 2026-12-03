@@ -23,7 +23,7 @@
                       Padding="0,0,4,0"
                       VerticalScrollBarVisibility="Auto"
                       HorizontalScrollBarVisibility="Disabled">
-            <StackPanel MaxWidth="1040" HorizontalAlignment="Center">
+            <StackPanel MaxWidth="1200" HorizontalAlignment="Center">
                 <Border Background="{DynamicResource PanelGradientBrush}"
                         BorderBrush="{DynamicResource BorderBrush}"
                         BorderThickness="1"

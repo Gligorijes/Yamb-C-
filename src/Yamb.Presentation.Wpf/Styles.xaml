@@ -865,15 +865,6 @@
         </Setter>
     </Style>
 
-    <Style x:Key="MenuChipStyle" TargetType="Border">
-        <Setter Property="Background" Value="{DynamicResource SurfaceAltBrush}" />
-        <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="999" />
-        <Setter Property="Padding" Value="16,7" />
-        <Setter Property="Margin" Value="4,0" />
-    </Style>
-
     <Style x:Key="ActionCardStyle" TargetType="Button">
         <Setter Property="Background" Value="{DynamicResource PanelGradientBrush}" />
         <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}" />

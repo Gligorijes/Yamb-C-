@@ -23,7 +23,7 @@
                     BorderThickness="1"
                     CornerRadius="18"
                     Padding="26,24"
-                    MaxWidth="980"
+                    MaxWidth="1180"
                     HorizontalAlignment="Center"
                     Effect="{StaticResource CardShadow}">
                 <StackPanel>
@@ -210,7 +210,7 @@
                     BorderThickness="1"
                     CornerRadius="18"
                     Padding="26,24"
-                    MaxWidth="980"
+                    MaxWidth="1180"
                     HorizontalAlignment="Center"
                     Visibility="Collapsed"
                     Effect="{StaticResource CardShadow}">
