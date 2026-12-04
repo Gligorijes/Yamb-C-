@@ -170,7 +170,7 @@ public partial class GameView : UserControl
         double size = WpfSettings.DieSize;
         var face = new Border
         {
-            Background = _dieBrushes[dieIndex % _dieBrushes.Length],
+            Background = _dieSurfaces[dieIndex % _dieSurfaces.Length],
             CornerRadius = new CornerRadius(size * 0.18),
             Opacity = die.IsHeld ? 0.55 : 1.0,
             Effect = _dieShadow,

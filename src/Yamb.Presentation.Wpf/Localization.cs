@@ -223,6 +223,8 @@ public static class Localization
         ["L.Settings.AnimationFpsHint"] = ("Broj frejmova u sekundi za sve animacije (24–999).", "Frames per second for all animations (24-999)."),
         ["L.Settings.ReduceMotion"] = ("SMANJI ANIMACIJE", "REDUCED MOTION"),
         ["L.Settings.ReduceMotionOption"] = ("Isključi animacije i odmah prikaži konačno stanje.", "Turn animations off and show the final state immediately."),
+        ["L.Settings.Sound"] = ("ZVUK", "SOUND"),
+        ["L.Settings.SoundOption"] = ("Puštaj zvuk kockica, upisa i kraja partije.", "Play dice, score and game-over sounds."),
         ["L.Settings.Preview"] = ("Primer prikaza kockica.", "Preview of the dice."),
         ["L.Settings.StraightInfo"] = ("Kenta: iz 1. bacanja 66 poena, iz 2. bacanja 56 poena, iz 3. bacanja 46 poena.", "Straight: 66 points from the first roll, 56 from the second, 46 from the third."),
         ["L.Settings.Reset"] = ("Vrati podrazumevano", "Reset to defaults"),

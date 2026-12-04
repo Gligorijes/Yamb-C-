@@ -298,6 +298,23 @@
                                            Foreground="{DynamicResource MutedTextBrush}" />
                             </CheckBox>
 
+                            <TextBlock Text="{DynamicResource L.Settings.Sound}"
+                                       FontSize="11"
+                                       FontWeight="Bold"
+                                       Foreground="{DynamicResource MutedTextBrush}"
+                                       Margin="0,16,0,0" />
+
+                            <CheckBox x:Name="SoundCheck"
+                                      Margin="0,10,0,0"
+                                      Checked="OnSoundChanged"
+                                      Unchecked="OnSoundChanged"
+                                      AutomationProperties.AutomationId="SoundEnabled">
+                                <TextBlock Text="{DynamicResource L.Settings.SoundOption}"
+                                           TextWrapping="Wrap"
+                                           FontSize="12"
+                                           Foreground="{DynamicResource MutedTextBrush}" />
+                            </CheckBox>
+
                             <Border Background="{DynamicResource SurfaceAltBrush}"
                                     BorderBrush="{DynamicResource BorderBrush}"
                                     BorderThickness="1"

@@ -516,6 +516,7 @@ public partial class SettingsView : UserControl
         LanguageEnglishRadio.IsChecked = WpfSettings.Language == AppLanguage.English;
         AutoCalculateCheck.IsChecked = WpfSettings.AutoCalculate;
         ReduceMotionCheck.IsChecked = WpfSettings.ReduceMotion;
+        SoundCheck.IsChecked = WpfSettings.SoundEnabled;
         DiceFiveRadio.IsChecked = WpfSettings.DiceCount == 5;
         DiceSixRadio.IsChecked = WpfSettings.DiceCount == 6;
         SizeSlider.Value = WpfSettings.DieSize;
@@ -589,6 +590,18 @@ public partial class SettingsView : UserControl
 
         WpfSettings.ReduceMotion = ReduceMotionCheck.IsChecked == true;
         SaveSettings();
+    }
+
+    private void OnSoundChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_loaded) return;
+
+        WpfSettings.SoundEnabled = SoundCheck.IsChecked == true;
+        SaveSettings();
+        if (!WpfSettings.SoundEnabled) return;
+
+        GameSounds.Preload();
+        GameSounds.Play(GameSound.Score);
     }
 
     private void OnDiceCountChanged(object sender, RoutedEventArgs e)

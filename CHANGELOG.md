@@ -1,6 +1,8 @@
 # Istorija verzija / Build history
 
 ## [Unreleased]
+- Kockice sada imaju kraće i kontrolisanije bacanje: kratak pad, blago rasipanje i tumbanje, mali odskok i suptilan 3D gradijent na površini.
+- Dodati su tihi, umirujući zvučni efekti za bacanje, zadržavanje kockice, upis rezultata, Jamb, pobedu i poraz; zvuk se može isključiti u podešavanjima.
 - Dodata je `tools/bump-version.ps1` komanda koja jednim potezom menja verziju u oba projekta, `app.manifest`-u, `BuildInfo` fallback-u, testovima, E2E skripti, `build-release.ps1`, README-u, release dokumentaciji i CHANGELOG-u.
 - Release workflow sada proverava verziju i u installer projektu, `app.manifest`-u i `BuildInfo` fallback-u, ne samo u WPF projektu.
 - `build` broj u objavljenim installerima sada dolazi iz GitHub Actions run broja umesto da uvek bude `1`.
