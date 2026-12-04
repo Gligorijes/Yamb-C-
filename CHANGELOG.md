@@ -1,6 +1,8 @@
 # Istorija verzija / Build history
 
 ## [Unreleased]
+
+## [1.2.1] - 2026-12-04
 - Kockice sada imaju kraće i kontrolisanije bacanje: kratak pad, blago rasipanje i tumbanje, mali odskok i suptilan 3D gradijent na površini.
 - Dodati su tihi, umirujući zvučni efekti za bacanje, zadržavanje kockice, upis rezultata, Jamb, pobedu i poraz; zvuk se može isključiti u podešavanjima.
 - Dodata je `tools/bump-version.ps1` komanda koja jednim potezom menja verziju u oba projekta, `app.manifest`-u, `BuildInfo` fallback-u, testovima, E2E skripti, `build-release.ps1`, README-u, release dokumentaciji i CHANGELOG-u.
@@ -14,6 +16,7 @@
 - Instalater sada podržava `--silent` bez eksplicitne putanje (instalira u podrazumevani per-user folder) i upisuje `QuietUninstallString` za tiho uklanjanje.
 - Dodata je `tools/new-winget-manifest.ps1` skripta i `docs/WINGET.md` uputstvo za objavljivanje na winget.
 - README sada ima „Install“ sekciju sa SmartScreen uputstvom, a `docs/UPGRADE_CHECKLIST.md` pokriva ručne provere nadogradnje i čistog Windowsa.
+- Ažurirani su NuGet paketi i GitHub Actions preko Dependabota: Microsoft.Extensions `11.0.0`, test stack i SQLitePCLRaw `3.0.5`.
 
 ## [1.2.0] - 2026-12-03
 - Aplikacija je prebačena sa .NET 8 (čija je LTS podrška istekla 10. novembra 2026) na **.NET 10 LTS**; svi projekti, testovi, instalater i CI sada ciljaju `net10.0` / `net10.0-windows`.

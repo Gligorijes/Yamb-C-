@@ -1,6 +1,6 @@
 param(
     [string]$Dotnet = '',
-    [string]$Version = '1.2.0',
+    [string]$Version = '1.2.1',
     [int]$BuildNumber = 1,
     [string]$Runtime = 'win-x64',
     [string]$SigningPfx = $env:YAMB_SIGNING_PFX,
