@@ -54,6 +54,8 @@ public static class WpfSettings
 
     public static bool ReduceMotion { get; set; }
 
+    public static bool SoundEnabled { get; set; } = true;
+
     private static int _animationFps = DefaultAnimationFps;
 
     public static int AnimationFps
@@ -85,6 +87,7 @@ public static class WpfSettings
             Language = Enum.TryParse<AppLanguage>(data.Language, out var language) ? language : AppLanguage.Serbian;
             AutoCalculate = data.AutoCalculate ?? true;
             ReduceMotion = data.ReduceMotion ?? false;
+            SoundEnabled = data.SoundEnabled ?? true;
             AnimationFps = data.AnimationFps ?? DefaultAnimationFps;
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
@@ -112,6 +115,7 @@ public static class WpfSettings
                 Language = Language.ToString(),
                 AutoCalculate = AutoCalculate,
                 ReduceMotion = ReduceMotion,
+                SoundEnabled = SoundEnabled,
                 AnimationFps = AnimationFps
             };
 
@@ -143,6 +147,7 @@ public static class WpfSettings
         Language = AppLanguage.Serbian;
         AutoCalculate = true;
         ReduceMotion = false;
+        SoundEnabled = true;
         AnimationFps = DefaultAnimationFps;
     }
 
@@ -163,6 +168,8 @@ public static class WpfSettings
         public bool? AutoCalculate { get; set; }
 
         public bool? ReduceMotion { get; set; }
+
+        public bool? SoundEnabled { get; set; }
 
         public int? AnimationFps { get; set; }
     }

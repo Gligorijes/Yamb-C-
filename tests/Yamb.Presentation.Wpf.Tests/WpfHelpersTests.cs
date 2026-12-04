@@ -1,3 +1,4 @@
+using System.Text;
 using FluentAssertions;
 using Xunit;
 using Yamb.Presentation.Wpf;
@@ -48,6 +49,27 @@ public class HelpTextTests
     }
 }
 
+public class SoundSynthTests
+{
+    [Theory]
+    [InlineData(GameSound.Roll)]
+    [InlineData(GameSound.Hold)]
+    [InlineData(GameSound.Score)]
+    [InlineData(GameSound.Yamb)]
+    [InlineData(GameSound.Win)]
+    [InlineData(GameSound.Lose)]
+    public void CreatesValidPcmWave(GameSound sound)
+    {
+        byte[] wave = SoundSynth.CreateWave(sound);
+
+        wave.Length.Should().BeGreaterThan(44);
+        Encoding.ASCII.GetString(wave, 0, 4).Should().Be("RIFF");
+        Encoding.ASCII.GetString(wave, 8, 4).Should().Be("WAVE");
+        BitConverter.ToInt32(wave, 40).Should().Be(wave.Length - 44);
+        wave.Skip(44).Should().Contain(sample => sample != 0);
+    }
+}
+
 public class UiAnimationsTests
 {
     [Fact]
@@ -79,7 +101,8 @@ public class UiAnimationsTests
             WpfSettings.AnimationFps = WpfSettings.DefaultAnimationFps;
 
             UiAnimations.RollScale.Should().Be(1);
-            UiAnimations.RollDuration(6).Should().Be(UiAnimations.RollTime(300 + 5 * 28));
+            UiAnimations.RollDuration(6).Should().Be(UiAnimations.RollTime(
+                UiAnimations.RollBaseMilliseconds + 5 * UiAnimations.RollStaggerMilliseconds));
         }
         finally
         {

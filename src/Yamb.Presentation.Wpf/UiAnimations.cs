@@ -6,6 +6,9 @@ namespace Yamb.Presentation.Wpf;
 
 public static class UiAnimations
 {
+    public const int RollBaseMilliseconds = 400;
+    public const int RollStaggerMilliseconds = 34;
+
     public static void FadeIn(FrameworkElement element, double seconds = 0.2)
     {
         element.Opacity = 1;
@@ -155,5 +158,5 @@ public static class UiAnimations
     public static TimeSpan RollDuration(int diceCount) =>
         WpfSettings.ReduceMotion
             ? TimeSpan.Zero
-            : RollTime(300 + Math.Max(0, diceCount - 1) * 28);
+            : RollTime(RollBaseMilliseconds + Math.Max(0, diceCount - 1) * RollStaggerMilliseconds);
 }

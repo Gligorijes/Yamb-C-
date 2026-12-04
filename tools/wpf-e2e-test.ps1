@@ -550,6 +550,20 @@ try {
                 Check 'reduced motion false persists' ($settingsJson -match '"ReduceMotion":false')
             }
 
+            $soundCheck = Wait-El { Find-ById $mainEl 'SoundEnabled' }
+            Check 'sound option present' ($null -ne $soundCheck)
+            if ($soundCheck) {
+                $soundToggle = $soundCheck.GetCurrentPattern([System.Windows.Automation.TogglePattern]::Pattern)
+                $soundToggle.Toggle()
+                Start-Sleep -Milliseconds 500
+                $settingsJson = Get-Content -Raw (Join-Path $dataDir 'settings.json')
+                Check 'sound false persists' ($settingsJson -match '"SoundEnabled":false')
+                $soundToggle.Toggle()
+                Start-Sleep -Milliseconds 500
+                $settingsJson = Get-Content -Raw (Join-Path $dataDir 'settings.json')
+                Check 'sound true persists' ($settingsJson -match '"SoundEnabled":true')
+            }
+
             $animationFps = Wait-El { Find-ById $mainEl 'AnimationFpsSlider' }
             Check 'animation fps slider present' ($null -ne $animationFps)
             if ($animationFps) {
@@ -665,7 +679,7 @@ try {
     $exited = $p.WaitForExit(15000)
     Check 'app exits cleanly' $exited
     $finalSettings = if (Test-Path (Join-Path $dataDir 'settings.json')) { Get-Content -Raw (Join-Path $dataDir 'settings.json') } else { '' }
-    Check 'settings saved on exit' ($finalSettings -match '"Language":"Serbian"' -and $finalSettings -match '"AutoCalculate":true' -and $finalSettings -match '"AnimationFps":165' -and $finalSettings -match '"ReduceMotion":false')
+    Check 'settings saved on exit' ($finalSettings -match '"Language":"Serbian"' -and $finalSettings -match '"AutoCalculate":true' -and $finalSettings -match '"AnimationFps":165' -and $finalSettings -match '"ReduceMotion":false' -and $finalSettings -match '"SoundEnabled":true')
     Check 'dice count saved on exit' ($finalSettings -match '"DiceCount":5')
 
     $passed = $true

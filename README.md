@@ -13,6 +13,7 @@ The application icon is a five-pip die on a dark rounded tile; sources are kept 
 - Single-player, local two-player and play-against-bot games with expected-value dice holding, stop/roll comparison, announcement decisions, maximum-column targeting, upper-section bonus planning and Max–Min optimization.
 - Bot opponent with persistent local experience that is coarsely generalized across similar positions and capped so learned bias cannot override a clearly better move.
 - Smooth high-refresh-rate animations with a configurable 24–999 FPS slider, an optional reduced-motion mode, reduced roll dead time and fewer redundant UI rebuilds.
+- Weighty dice throws with tumble, bounce and landing impact, plus optional synthesised sound cues for rolls, holds, scores, Jamb and game over.
 - Per-monitor DPI awareness, so the UI stays sharp when moved between displays with different scaling.
 - Local crash log with a copyable diagnostic report; optional read-only update check under Help, using the public GitHub release feed.
 - 4 to 10 score columns, with 5 or 6 dice.

@@ -21,6 +21,7 @@ public partial class App : System.Windows.Application
             WpfSettings.Load();
             Localization.Apply(WpfSettings.Language);
             ThemeManager.Apply(WpfSettings.Theme);
+            GameSounds.Preload();
 
             var dataDir = WpfSettings.DataDirectory;
             _singleInstance = SingleInstanceGuard.Create(dataDir, ActivateMainWindow);
