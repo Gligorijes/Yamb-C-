@@ -41,20 +41,21 @@ public static class SoundSynth
         };
 
         ApplyGain(samples);
+        ApplyFadeOut(samples);
         return Encode(samples);
     }
 
     private static float[] BuildRoll()
     {
         var random = new Random(1947);
-        var buffer = new float[Samples(0.72)];
+        var buffer = new float[Samples(0.52)];
 
-        for (double at = 0.02; at < 0.30; at += 0.018 + random.NextDouble() * 0.032)
+        for (double at = 0.02; at < 0.22; at += 0.018 + random.NextDouble() * 0.032)
         {
             AddWoodClick(
                 buffer,
                 at,
-                0.30 + random.NextDouble() * 0.22,
+                0.24 + random.NextDouble() * 0.16,
                 900 + random.NextDouble() * 1500,
                 0.005 + random.NextDouble() * 0.008,
                 random);
@@ -62,9 +63,9 @@ public static class SoundSynth
 
         for (int i = 0; i < 6; i++)
         {
-            double at = 0.40 + i * 0.034;
-            AddThump(buffer, at, i == 0 ? 0.50 : 0.26, 140, 0.07, random);
-            AddWoodClick(buffer, at + 0.004, 0.20, 980 + i * 90, 0.006, random);
+            double at = 0.30 + i * 0.020;
+            AddThump(buffer, at, i == 0 ? 0.36 : 0.16, 140, 0.06, random);
+            AddWoodClick(buffer, at + 0.003, 0.13, 980 + i * 90, 0.005, random);
         }
 
         return buffer;
@@ -82,10 +83,9 @@ public static class SoundSynth
 
     private static float[] BuildScore()
     {
-        var buffer = new float[Samples(0.60)];
-        AddNote(buffer, 0.00, 523.25, 0.26, 0.26);
-        AddNote(buffer, 0.085, 659.25, 0.22, 0.28);
-        AddNote(buffer, 0.17, 783.99, 0.18, 0.30);
+        var buffer = new float[Samples(0.75)];
+        AddSoftNote(buffer, 0.00, 392.00, 0.20, 0.42);
+        AddSoftNote(buffer, 0.03, 587.33, 0.32, 0.38);
         return buffer;
     }
 
@@ -186,6 +186,21 @@ public static class SoundSynth
         }
     }
 
+    private static void AddSoftNote(float[] buffer, double at, double frequency, double amplitude, double decaySeconds)
+    {
+        int start = (int)(at * SampleRate);
+        int count = Math.Min(buffer.Length - start, (int)(decaySeconds * 6 * SampleRate));
+        for (int i = 0; i < count; i++)
+        {
+            double time = i / (double)SampleRate;
+            double attack = Math.Min(1, time / 0.020);
+            double envelope = attack * Math.Exp(-time / decaySeconds);
+            double tone = Math.Sin(2 * Math.PI * frequency * time)
+                + 0.18 * Math.Sin(4 * Math.PI * frequency * time);
+            buffer[start + i] += (float)(tone * envelope * amplitude * 0.5);
+        }
+    }
+
     private static void AddSparkle(float[] buffer, double at, double amplitude)
     {
         var random = new Random(314);
@@ -205,6 +220,13 @@ public static class SoundSynth
     {
         for (int i = 0; i < samples.Length; i++)
             samples[i] *= MasterGain;
+    }
+
+    private static void ApplyFadeOut(float[] samples)
+    {
+        int length = Math.Min(samples.Length, (int)(0.015 * SampleRate));
+        for (int i = 0; i < length; i++)
+            samples[samples.Length - 1 - i] *= i / (float)length;
     }
 
     private static int Samples(double seconds) => (int)(seconds * SampleRate);

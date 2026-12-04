@@ -6,8 +6,8 @@ namespace Yamb.Presentation.Wpf;
 
 public static class UiAnimations
 {
-    public const int RollBaseMilliseconds = 400;
-    public const int RollStaggerMilliseconds = 34;
+    public const int RollBaseMilliseconds = 280;
+    public const int RollStaggerMilliseconds = 20;
 
     public static void FadeIn(FrameworkElement element, double seconds = 0.2)
     {

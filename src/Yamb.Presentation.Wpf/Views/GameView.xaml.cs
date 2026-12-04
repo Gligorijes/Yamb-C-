@@ -281,14 +281,13 @@ public partial class GameView : UserControl
             var rotate = (RotateTransform)transforms.Children[2];
 
             TimeSpan delay = UiAnimations.RollTime(i * UiAnimations.RollStaggerMilliseconds);
-            TimeSpan fall = UiAnimations.RollTime(190);
-            TimeSpan impact = UiAnimations.RollTime(245);
-            TimeSpan rebound = UiAnimations.RollTime(305);
+            TimeSpan fall = UiAnimations.RollTime(130);
+            TimeSpan rebound = UiAnimations.RollTime(205);
             TimeSpan settle = UiAnimations.RollTime(UiAnimations.RollBaseMilliseconds);
 
-            double startY = -26 - (i % 3) * 4;
-            double startX = (_random.NextDouble() * 2 - 1) * 18;
-            double startAngle = (_random.Next(2) == 0 ? -1 : 1) * (360 + _random.NextDouble() * 300);
+            double startY = -15 - (i % 3) * 2;
+            double startX = (_random.NextDouble() * 2 - 1) * 8;
+            double startAngle = (_random.Next(2) == 0 ? -1 : 1) * (90 + _random.NextDouble() * 90);
 
             var drop = UiAnimations.AtDisplayRate(new DoubleAnimationUsingKeyFrames
             {
@@ -297,9 +296,7 @@ public partial class GameView : UserControl
             });
             drop.KeyFrames.Add(new EasingDoubleKeyFrame(startY, TimeSpan.Zero));
             drop.KeyFrames.Add(new EasingDoubleKeyFrame(0, fall) { EasingFunction = fallEase });
-            drop.KeyFrames.Add(new EasingDoubleKeyFrame(-8, impact) { EasingFunction = bounceEase });
-            drop.KeyFrames.Add(new EasingDoubleKeyFrame(0, rebound) { EasingFunction = settleEase });
-            drop.KeyFrames.Add(new EasingDoubleKeyFrame(-2.5, UiAnimations.RollTime(355)) { EasingFunction = bounceEase });
+            drop.KeyFrames.Add(new EasingDoubleKeyFrame(-4, rebound) { EasingFunction = bounceEase });
             drop.KeyFrames.Add(new EasingDoubleKeyFrame(0, settle) { EasingFunction = settleEase });
             translate.BeginAnimation(TranslateTransform.YProperty, drop);
 
@@ -311,10 +308,10 @@ public partial class GameView : UserControl
             });
             translate.BeginAnimation(TranslateTransform.XProperty, scatter);
 
-            var spin = UiAnimations.AtDisplayRate(new DoubleAnimation(startAngle, 0, UiAnimations.RollTime(440))
+            var spin = UiAnimations.AtDisplayRate(new DoubleAnimation(startAngle, 0, UiAnimations.RollTime(UiAnimations.RollBaseMilliseconds))
             {
                 BeginTime = delay,
-                EasingFunction = new QuarticEase { EasingMode = EasingMode.EaseOut },
+                EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut },
                 FillBehavior = FillBehavior.Stop
             });
             rotate.BeginAnimation(RotateTransform.AngleProperty, spin);
@@ -325,8 +322,8 @@ public partial class GameView : UserControl
                 FillBehavior = FillBehavior.Stop
             });
             squashX.KeyFrames.Add(new EasingDoubleKeyFrame(1, TimeSpan.Zero));
-            squashX.KeyFrames.Add(new EasingDoubleKeyFrame(1.12, impact) { EasingFunction = bounceEase });
-            squashX.KeyFrames.Add(new EasingDoubleKeyFrame(0.97, rebound) { EasingFunction = easeOut });
+            squashX.KeyFrames.Add(new EasingDoubleKeyFrame(1.06, fall) { EasingFunction = bounceEase });
+            squashX.KeyFrames.Add(new EasingDoubleKeyFrame(0.985, rebound) { EasingFunction = easeOut });
             squashX.KeyFrames.Add(new EasingDoubleKeyFrame(1, settle) { EasingFunction = easeOut });
 
             var squashY = UiAnimations.AtDisplayRate(new DoubleAnimationUsingKeyFrames
@@ -335,14 +332,14 @@ public partial class GameView : UserControl
                 FillBehavior = FillBehavior.Stop
             });
             squashY.KeyFrames.Add(new EasingDoubleKeyFrame(1, TimeSpan.Zero));
-            squashY.KeyFrames.Add(new EasingDoubleKeyFrame(0.90, impact) { EasingFunction = bounceEase });
-            squashY.KeyFrames.Add(new EasingDoubleKeyFrame(1.03, rebound) { EasingFunction = easeOut });
+            squashY.KeyFrames.Add(new EasingDoubleKeyFrame(0.94, fall) { EasingFunction = bounceEase });
+            squashY.KeyFrames.Add(new EasingDoubleKeyFrame(1.01, rebound) { EasingFunction = easeOut });
             squashY.KeyFrames.Add(new EasingDoubleKeyFrame(1, settle) { EasingFunction = easeOut });
 
             scale.BeginAnimation(ScaleTransform.ScaleXProperty, squashX);
             scale.BeginAnimation(ScaleTransform.ScaleYProperty, squashY);
 
-            var opacity = UiAnimations.AtDisplayRate(new DoubleAnimation(0.25, 1, UiAnimations.RollTime(160))
+            var opacity = UiAnimations.AtDisplayRate(new DoubleAnimation(0.45, 1, UiAnimations.RollTime(120))
             {
                 BeginTime = delay,
                 EasingFunction = easeOut,
