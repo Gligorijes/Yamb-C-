@@ -25,7 +25,7 @@ public static class SoundSynth
 {
     public const int SampleRate = 44100;
 
-    private const float MasterGain = 0.42f;
+    private const float MasterGain = 0.34f;
 
     public static byte[] CreateWave(GameSound sound)
     {
@@ -48,36 +48,28 @@ public static class SoundSynth
     private static float[] BuildRoll()
     {
         var random = new Random(1947);
-        var buffer = new float[Samples(0.52)];
+        var buffer = new float[Samples(0.55)];
 
-        for (double at = 0.02; at < 0.22; at += 0.018 + random.NextDouble() * 0.032)
-        {
-            AddWoodClick(
-                buffer,
-                at,
-                0.24 + random.NextDouble() * 0.16,
-                900 + random.NextDouble() * 1500,
-                0.005 + random.NextDouble() * 0.008,
-                random);
-        }
+        // Calm, low wooden settle: no sharp clicks and no bright noise, just a few
+        // muted taps that fade into each other. The filtered noise is a soft breath
+        // of the dice meeting the table rather than a rattle.
+        AddSoftThump(buffer, 0.00, 0.20, 150, 0.17, random);
+        AddSoftThump(buffer, 0.10, 0.15, 128, 0.18, random);
+        AddSoftThump(buffer, 0.19, 0.12, 168, 0.16, random);
+        AddSoftThump(buffer, 0.27, 0.09, 140, 0.14, random);
+        AddSoftThump(buffer, 0.34, 0.07, 120, 0.12, random);
+        AddSoftThump(buffer, 0.40, 0.05, 150, 0.10, random);
 
-        for (int i = 0; i < 6; i++)
-        {
-            double at = 0.30 + i * 0.020;
-            AddThump(buffer, at, i == 0 ? 0.36 : 0.16, 140, 0.06, random);
-            AddWoodClick(buffer, at + 0.003, 0.13, 980 + i * 90, 0.005, random);
-        }
-
+        AddBreathNoise(buffer, 0.02, 0.32, 0.30, random);
         return buffer;
     }
 
     private static float[] BuildHold()
     {
         var random = new Random(77);
-        var buffer = new float[Samples(0.13)];
+        var buffer = new float[Samples(0.16)];
 
-        AddWoodClick(buffer, 0.0, 0.50, 1380, 0.006, random);
-        AddThump(buffer, 0.0, 0.32, 210, 0.028, random);
+        AddSoftThump(buffer, 0.0, 0.30, 190, 0.05, random);
         return buffer;
     }
 
@@ -91,65 +83,44 @@ public static class SoundSynth
 
     private static float[] BuildYamb()
     {
-        var buffer = new float[Samples(1.10)];
-        AddNote(buffer, 0.00, 523.25, 0.24, 0.24);
-        AddNote(buffer, 0.08, 659.25, 0.22, 0.26);
-        AddNote(buffer, 0.16, 783.99, 0.20, 0.28);
-        AddNote(buffer, 0.24, 1046.50, 0.18, 0.30);
-        AddNote(buffer, 0.32, 1318.51, 0.16, 0.32);
+        var buffer = new float[Samples(1.30)];
+        AddSoftNote(buffer, 0.00, 523.25, 0.18, 0.40);
+        AddSoftNote(buffer, 0.12, 659.25, 0.17, 0.42);
+        AddSoftNote(buffer, 0.24, 783.99, 0.16, 0.44);
+        AddSoftNote(buffer, 0.36, 1046.50, 0.14, 0.48);
 
-        foreach (double frequency in new[] { 523.25, 659.25, 783.99, 1046.50 })
-            AddNote(buffer, 0.42, frequency, 0.10, 0.58);
+        foreach (double frequency in new[] { 523.25, 659.25, 783.99 })
+            AddSoftNote(buffer, 0.54, frequency, 0.09, 0.62);
 
-        AddSparkle(buffer, 0.40, 0.10);
+        AddSparkle(buffer, 0.50, 0.05);
         return buffer;
     }
 
     private static float[] BuildWin()
     {
-        var buffer = new float[Samples(1.45)];
-        AddNote(buffer, 0.00, 523.25, 0.22, 0.24);
-        AddNote(buffer, 0.10, 659.25, 0.20, 0.26);
-        AddNote(buffer, 0.20, 783.99, 0.18, 0.28);
-        AddNote(buffer, 0.30, 1046.50, 0.16, 0.32);
+        var buffer = new float[Samples(1.60)];
+        AddSoftNote(buffer, 0.00, 523.25, 0.17, 0.42);
+        AddSoftNote(buffer, 0.14, 659.25, 0.16, 0.44);
+        AddSoftNote(buffer, 0.28, 783.99, 0.15, 0.46);
+        AddSoftNote(buffer, 0.42, 1046.50, 0.13, 0.50);
 
         foreach (double frequency in new[] { 523.25, 659.25, 783.99, 1046.50 })
-            AddNote(buffer, 0.44, frequency, 0.09, 0.85);
+            AddSoftNote(buffer, 0.60, frequency, 0.08, 0.85);
 
-        AddSparkle(buffer, 0.46, 0.14);
+        AddSparkle(buffer, 0.62, 0.06);
         return buffer;
     }
 
     private static float[] BuildLose()
     {
-        var buffer = new float[Samples(1.0)];
-        AddNote(buffer, 0.00, 440.00, 0.24, 0.34);
-        AddNote(buffer, 0.20, 349.23, 0.24, 0.34);
-        AddNote(buffer, 0.40, 293.66, 0.24, 0.46);
+        var buffer = new float[Samples(1.10)];
+        AddSoftNote(buffer, 0.00, 440.00, 0.16, 0.42);
+        AddSoftNote(buffer, 0.22, 349.23, 0.16, 0.46);
+        AddSoftNote(buffer, 0.44, 293.66, 0.15, 0.55);
         return buffer;
     }
 
-    private static void AddWoodClick(
-        float[] buffer,
-        double at,
-        double amplitude,
-        double frequency,
-        double decaySeconds,
-        Random random)
-    {
-        int start = (int)(at * SampleRate);
-        int count = Math.Min(buffer.Length - start, (int)(decaySeconds * 7 * SampleRate));
-        for (int i = 0; i < count; i++)
-        {
-            double time = i / (double)SampleRate;
-            double envelope = Math.Exp(-time / decaySeconds);
-            double noise = random.NextDouble() * 2 - 1;
-            double tone = Math.Sin(2 * Math.PI * frequency * time);
-            buffer[start + i] += (float)((noise * 0.7 + tone * 0.3) * envelope * amplitude);
-        }
-    }
-
-    private static void AddThump(
+    private static void AddSoftThump(
         float[] buffer,
         double at,
         double amplitude,
@@ -159,30 +130,35 @@ public static class SoundSynth
     {
         int start = (int)(at * SampleRate);
         int count = Math.Min(buffer.Length - start, (int)(decaySeconds * 6 * SampleRate));
+        double filteredNoise = 0;
         for (int i = 0; i < count; i++)
         {
             double time = i / (double)SampleRate;
-            double envelope = Math.Exp(-time / decaySeconds);
-            double sweep = frequency * (1 - 0.25 * Math.Min(1, time / decaySeconds));
+            double attack = Math.Min(1, time / 0.025);
+            double envelope = attack * Math.Exp(-time / decaySeconds);
+            double sweep = frequency * (1 - 0.15 * Math.Min(1, time / decaySeconds));
             double tone = Math.Sin(2 * Math.PI * sweep * time);
-            double noise = random.NextDouble() * 2 - 1;
-            buffer[start + i] += (float)((tone * 0.8 + noise * 0.2) * envelope * amplitude);
+            filteredNoise = filteredNoise * 0.92 + (random.NextDouble() * 2 - 1) * 0.08;
+            buffer[start + i] += (float)((tone * 0.9 + filteredNoise * 0.25) * envelope * amplitude);
         }
     }
 
-    private static void AddNote(float[] buffer, double at, double frequency, double amplitude, double decaySeconds)
+    private static void AddBreathNoise(
+        float[] buffer,
+        double at,
+        double duration,
+        double amplitude,
+        Random random)
     {
         int start = (int)(at * SampleRate);
-        int count = Math.Min(buffer.Length - start, (int)(decaySeconds * 4.5 * SampleRate));
+        int count = Math.Min(buffer.Length - start, (int)(duration * SampleRate));
+        double filteredNoise = 0;
         for (int i = 0; i < count; i++)
         {
             double time = i / (double)SampleRate;
-            double attack = Math.Min(1, time / 0.006);
-            double envelope = attack * Math.Exp(-time / decaySeconds);
-            double tone = Math.Sin(2 * Math.PI * frequency * time)
-                + 0.35 * Math.Sin(4 * Math.PI * frequency * time)
-                + 0.12 * Math.Sin(6 * Math.PI * frequency * time);
-            buffer[start + i] += (float)(tone * envelope * amplitude * 0.55);
+            double envelope = Math.Sin(Math.PI * Math.Min(1, time / duration));
+            filteredNoise = filteredNoise * 0.97 + (random.NextDouble() * 2 - 1) * 0.03;
+            buffer[start + i] += (float)(filteredNoise * envelope * amplitude);
         }
     }
 
@@ -193,10 +169,10 @@ public static class SoundSynth
         for (int i = 0; i < count; i++)
         {
             double time = i / (double)SampleRate;
-            double attack = Math.Min(1, time / 0.020);
+            double attack = Math.Min(1, time / 0.025);
             double envelope = attack * Math.Exp(-time / decaySeconds);
             double tone = Math.Sin(2 * Math.PI * frequency * time)
-                + 0.18 * Math.Sin(4 * Math.PI * frequency * time);
+                + 0.12 * Math.Sin(4 * Math.PI * frequency * time);
             buffer[start + i] += (float)(tone * envelope * amplitude * 0.5);
         }
     }
@@ -205,14 +181,16 @@ public static class SoundSynth
     {
         var random = new Random(314);
         int start = (int)(at * SampleRate);
-        int count = Math.Min(buffer.Length - start, Samples(0.35));
+        int count = Math.Min(buffer.Length - start, Samples(0.55));
+        double filteredNoise = 0;
         for (int i = 0; i < count; i++)
         {
             double time = i / (double)SampleRate;
-            double envelope = Math.Exp(-time / 0.09);
-            double tone = Math.Sin(2 * Math.PI * (2093 + 300 * Math.Sin(time * 80)) * time);
-            double noise = random.NextDouble() * 2 - 1;
-            buffer[start + i] += (float)((tone * 0.5 + noise * 0.5) * envelope * amplitude);
+            double attack = Math.Min(1, time / 0.03);
+            double envelope = attack * Math.Exp(-time / 0.22);
+            double tone = Math.Sin(2 * Math.PI * (1568 + 160 * Math.Sin(time * 40)) * time);
+            filteredNoise = filteredNoise * 0.9 + (random.NextDouble() * 2 - 1) * 0.1;
+            buffer[start + i] += (float)((tone * 0.7 + filteredNoise * 0.3) * envelope * amplitude);
         }
     }
 
