@@ -1,9 +1,11 @@
 param(
     [string]$Dotnet = '',
     [string]$Version = '1.2.0',
+    [int]$BuildNumber = 1,
     [string]$Runtime = 'win-x64',
     [string]$SigningPfx = $env:YAMB_SIGNING_PFX,
     [string]$SigningPassword = $env:YAMB_SIGNING_PASSWORD,
+    [string]$SigningThumbprint = $env:YAMB_SIGNING_THUMBPRINT,
     [string]$TimestampUrl = $(if ($env:YAMB_TIMESTAMP_URL) { $env:YAMB_TIMESTAMP_URL } else { 'http://timestamp.digicert.com' }),
     [switch]$SkipTests
 )
@@ -24,7 +26,12 @@ $setupProject = Join-Path $root 'tools\installer\YambSetup\YambSetup.csproj'
 $payloadDir = Join-Path $root 'tools\installer\YambSetup\Payload'
 $artifactDir = Join-Path $root 'artifacts\release'
 
-if ($Version -match '^\d+\.\d+\.\d+$') { $fileVersion = "$Version.1" }
+if ($Version -match '^\d+\.\d+\.\d+$') {
+    if ($BuildNumber -lt 0 -or $BuildNumber -gt 65535) {
+        throw 'BuildNumber mora biti između 0 i 65535.'
+    }
+    $fileVersion = "$Version.$BuildNumber"
+}
 else { $fileVersion = $Version }
 
 $common = @(
@@ -65,13 +72,39 @@ function Resolve-SignTool {
     return $null
 }
 
+function Resolve-SigningCertificate([string]$Thumbprint) {
+    $normalized = ($Thumbprint -replace '\s', '').ToUpperInvariant()
+    $stores = @(
+        [pscustomobject]@{ Name = 'CurrentUser\My'; Path = 'Cert:\CurrentUser\My'; Machine = $false },
+        [pscustomobject]@{ Name = 'LocalMachine\My'; Path = 'Cert:\LocalMachine\My'; Machine = $true }
+    )
+
+    foreach ($store in $stores) {
+        $certificate = Get-ChildItem $store.Path -CodeSigningCert -ErrorAction SilentlyContinue |
+            Where-Object { $_.Thumbprint -eq $normalized } |
+            Select-Object -First 1
+        if ($certificate) {
+            return [pscustomobject]@{
+                Certificate = $certificate
+                Store       = $store.Name
+                Machine     = $store.Machine
+            }
+        }
+    }
+
+    return $null
+}
+
 function Invoke-CodeSign([string]$Path) {
-    if ([string]::IsNullOrWhiteSpace($SigningPfx)) {
+    $hasPfx = -not [string]::IsNullOrWhiteSpace($SigningPfx)
+    $hasThumbprint = -not [string]::IsNullOrWhiteSpace($SigningThumbprint)
+
+    if (-not $hasPfx -and -not $hasThumbprint) {
         Write-Host "Code signing skipped (no certificate configured): $Path" -ForegroundColor Yellow
         return
     }
-    if (-not (Test-Path -LiteralPath $SigningPfx)) {
-        throw "Signing certificate not found: $SigningPfx"
+    if ($hasPfx -and $hasThumbprint) {
+        throw 'Configure either YAMB_SIGNING_PFX or YAMB_SIGNING_THUMBPRINT, not both.'
     }
 
     $signTool = Resolve-SignTool
@@ -79,19 +112,50 @@ function Invoke-CodeSign([string]$Path) {
         throw 'signtool.exe was not found. Install the Windows SDK or set SIGNTOOL_PATH.'
     }
 
-    $signArgs = @(
-        'sign', '/fd', 'SHA256',
-        '/f', (Resolve-Path -LiteralPath $SigningPfx).Path,
-        '/tr', $TimestampUrl, '/td', 'SHA256'
-    )
-    if (-not [string]::IsNullOrWhiteSpace($SigningPassword)) {
-        $signArgs += @('/p', $SigningPassword)
+    $signArgs = @('sign', '/fd', 'SHA256', '/tr', $TimestampUrl, '/td', 'SHA256')
+
+    if ($hasPfx) {
+        if (-not (Test-Path -LiteralPath $SigningPfx)) {
+            throw "Signing certificate not found: $SigningPfx"
+        }
+        $signArgs += @('/f', (Resolve-Path -LiteralPath $SigningPfx).Path)
+        if (-not [string]::IsNullOrWhiteSpace($SigningPassword)) {
+            $signArgs += @('/p', $SigningPassword)
+        }
+        $description = 'PFX'
     }
+    else {
+        $resolved = Resolve-SigningCertificate $SigningThumbprint
+        if (-not $resolved) {
+            throw "Code-signing certificate '$SigningThumbprint' was not found in CurrentUser\My or LocalMachine\My."
+        }
+        if (-not $resolved.Certificate.HasPrivateKey) {
+            throw "Certificate '$($resolved.Certificate.Thumbprint)' has no private key available."
+        }
+        $now = Get-Date
+        if ($resolved.Certificate.NotAfter -lt $now) {
+            throw "Certificate expired on $($resolved.Certificate.NotAfter)."
+        }
+        if ($resolved.Certificate.NotBefore -gt $now) {
+            throw "Certificate is not valid before $($resolved.Certificate.NotBefore)."
+        }
+
+        $signArgs += @('/sha1', $resolved.Certificate.Thumbprint)
+        if ($resolved.Machine) { $signArgs += '/sm' }
+        $description = "store $($resolved.Store)"
+    }
+
     $signArgs += $Path
 
     & $signTool @signArgs
     if ($LASTEXITCODE -ne 0) { throw "Code signing failed for $Path" }
-    Write-Host "Signed: $Path" -ForegroundColor Green
+
+    $signature = Get-AuthenticodeSignature -LiteralPath $Path
+    if ($signature.Status -in @('NotSigned', 'HashMismatch')) {
+        throw "Code signing verification failed for $Path ($($signature.Status))."
+    }
+
+    Write-Host "Signed ($description): $Path [$($signature.Status)]" -ForegroundColor Green
 }
 
 if (-not $SkipTests) {

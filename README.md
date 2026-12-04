@@ -153,8 +153,8 @@ Artifacts and their SHA-256 hashes are printed at the end and written to `artifa
 
 The release workflow is tag-driven: pushing a tag such as `v1.2.0` builds and attaches **only `YambSetup.exe`**. The frozen `v1.0.0` release stays exactly as it was, and no portable executable is uploaded to new releases. See [docs/RELEASE.md](docs/RELEASE.md) for the full checklist.
 
-Code signing is optional: set `YAMB_SIGNING_PFX` and `YAMB_SIGNING_PASSWORD` (plus optional `YAMB_TIMESTAMP_URL` / `SIGNTOOL_PATH`) to sign both executables when a certificate is available. In CI, use the `WINDOWS_SIGNING_PFX_BASE64` and `WINDOWS_SIGNING_PFX_PASSWORD` secrets, or Azure Trusted Signing. Without a certificate the build stays unsigned and Windows SmartScreen may warn on first run.
+Code signing is optional: set `YAMB_SIGNING_PFX` and `YAMB_SIGNING_PASSWORD`, or `YAMB_SIGNING_THUMBPRINT` for a certificate already installed in the Windows store (plus optional `YAMB_TIMESTAMP_URL` / `SIGNTOOL_PATH`). In CI, use the `WINDOWS_SIGNING_PFX_BASE64` and `WINDOWS_SIGNING_PFX_PASSWORD` secrets, or Azure Trusted Signing. Without a certificate the build stays unsigned and Windows SmartScreen may warn on first run. Use `tools/check-signing.ps1` to list available certificates and verify the produced executables.
 
 ## Versioning
 
-The version shown under **Help > About** comes from assembly metadata and is `1.2.0` for this release. Build history is documented in [CHANGELOG.md](CHANGELOG.md).
+The version shown under **Help > About** comes from assembly metadata and is `1.2.0` for this release. Patch releases (`1.2.1`, `1.2.2`) are used for fixes and small changes; minor releases (`1.3.0`) are reserved for larger feature sets. Bump every reference with `tools/bump-version.ps1`, then follow [docs/RELEASE.md](docs/RELEASE.md). Build history is documented in [CHANGELOG.md](CHANGELOG.md).

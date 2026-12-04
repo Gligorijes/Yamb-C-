@@ -1,6 +1,11 @@
 # Istorija verzija / Build history
 
 ## [Unreleased]
+- Dodata je `tools/bump-version.ps1` komanda koja jednim potezom menja verziju u oba projekta, `app.manifest`-u, `BuildInfo` fallback-u, testovima, E2E skripti, `build-release.ps1`, README-u, release dokumentaciji i CHANGELOG-u.
+- Release workflow sada proverava verziju i u installer projektu, `app.manifest`-u i `BuildInfo` fallback-u, ne samo u WPF projektu.
+- `build` broj u objavljenim installerima sada dolazi iz GitHub Actions run broja umesto da uvek bude `1`.
+- `build-release.ps1` podržava potpisivanje sertifikatom iz Windows store-a preko `YAMB_SIGNING_THUMBPRINT` i proverava da je potpis validan posle potpisivanja.
+- Dodata je `tools/check-signing.ps1` skripta za pregled dostupnih code-signing sertifikata i proveru potpisa artifacts fajlova.
 
 ## [1.2.0] - 2026-12-03
 - Aplikacija je prebačena sa .NET 8 (čija je LTS podrška istekla 10. novembra 2026) na **.NET 10 LTS**; svi projekti, testovi, instalater i CI sada ciljaju `net10.0` / `net10.0-windows`.
