@@ -27,6 +27,18 @@ The application icon is a five-pip die on a dark rounded tile; sources are kept 
 - Special celebration for a handwritten Jamb in the Hand column.
 - Optional Ko-fi support card in Settings for anyone who wants to help fund development.
 
+## Install
+
+Download `YambSetup.exe` from the [latest release](https://github.com/Gligorijes/Yamb-C-/releases/latest) and run it. The installer is per-user and needs no administrator rights; it installs to `%LOCALAPPDATA%\Programs\Yamb` by default and creates a Start Menu shortcut.
+
+1. Run `YambSetup.exe`.
+2. Keep the default folder or choose another one.
+3. Launch Yamb from the Start Menu.
+
+The current installer is not code-signed yet, so Windows SmartScreen may show **Windows protected your PC**. If you downloaded the file from this repository's Releases page, choose **More info -> Run anyway**. Saved games and settings live in `%LOCALAPPDATA%\Yamb` and are preserved across upgrades and uninstalls.
+
+Windows 10 or newer is required; the .NET runtime is bundled, so nothing else needs to be installed.
+
 ## Support the project
 
 Yamb is developed in the open and stays free. If you enjoy the game and want to support further development, you can buy the developer a coffee:
@@ -97,6 +109,8 @@ The console front end is a legacy developer tool for exercising rules and bot de
 dotnet run --project src/Yamb.Presentation/Yamb.Presentation.csproj -c Release
 ```
 
+Builds treat warnings as errors and run the .NET analyzers. NuGet versions are pinned centrally in `Directory.Packages.props`.
+
 ## Tests
 
 ```powershell
@@ -110,7 +124,7 @@ dotnet test YambGame.sln -c Release --collect:"XPlat Code Coverage;Format=cobert
 powershell -ExecutionPolicy Bypass -File tools/check-coverage.ps1
 ```
 
-CI runs the same build, test and coverage gate on `windows-latest`. The line gate covers the domain, application and infrastructure layers; the WPF and console front ends are excluded because the WPF UI is validated by the UI Automation E2E suite. Mutation testing with Stryker.NET (`stryker-config.json`) runs weekly and on manual workflow dispatch, with a 60% break threshold.
+CI runs the same build, test and coverage gate on `windows-latest`. The line gate covers the domain, application and infrastructure layers; the WPF and console front ends are excluded because the WPF UI is validated by the UI Automation E2E suite. Mutation testing with Stryker.NET (`stryker-config.json`) runs weekly and on manual workflow dispatch, with a 60% break threshold. Dependabot keeps NuGet and GitHub Actions current, and CodeQL scans the C# code on every push to `main`.
 
 ## Development tools
 

@@ -6,6 +6,12 @@
 - `build` broj u objavljenim installerima sada dolazi iz GitHub Actions run broja umesto da uvek bude `1`.
 - `build-release.ps1` podržava potpisivanje sertifikatom iz Windows store-a preko `YAMB_SIGNING_THUMBPRINT` i proverava da je potpis validan posle potpisivanja.
 - Dodata je `tools/check-signing.ps1` skripta za pregled dostupnih code-signing sertifikata i proveru potpisa artifacts fajlova.
+- Uključeni su .NET analizeri i build tretira upozorenja kao greške (NuGet audit upozorenja ostaju upozorenja).
+- Verzije NuGet paketa su centralizovane u `Directory.Packages.props`, a Dependabot prati NuGet i GitHub Actions.
+- Dodat je CodeQL workflow za C# bezbednosnu analizu na svaki push na `main`, pull request i nedeljno.
+- Instalater sada podržava `--silent` bez eksplicitne putanje (instalira u podrazumevani per-user folder) i upisuje `QuietUninstallString` za tiho uklanjanje.
+- Dodata je `tools/new-winget-manifest.ps1` skripta i `docs/WINGET.md` uputstvo za objavljivanje na winget.
+- README sada ima „Install“ sekciju sa SmartScreen uputstvom, a `docs/UPGRADE_CHECKLIST.md` pokriva ručne provere nadogradnje i čistog Windowsa.
 
 ## [1.2.0] - 2026-12-03
 - Aplikacija je prebačena sa .NET 8 (čija je LTS podrška istekla 10. novembra 2026) na **.NET 10 LTS**; svi projekti, testovi, instalater i CI sada ciljaju `net10.0` / `net10.0-windows`.

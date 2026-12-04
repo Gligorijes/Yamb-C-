@@ -29,6 +29,14 @@ internal static class Program
             return;
         }
 
+        // Unattended install for package managers: --silent without a path
+        // installs into the default per-user location.
+        if (silent)
+        {
+            Install(DefaultInstallDirectory(), desktopShortcut: false, silent: true);
+            return;
+        }
+
         Application.Run(new SetupForm(Install, () => Uninstall(false), DefaultInstallDirectory()));
     }
 
@@ -196,6 +204,8 @@ internal static class Program
         key.SetValue("Publisher", "Yamb");
         key.SetValue("InstallLocation", installDirectory);
         key.SetValue("UninstallString", $"\"{uninstallerPath}\" --uninstall");
+        key.SetValue("QuietUninstallString", $"\"{uninstallerPath}\" --uninstall --silent");
+        key.SetValue("DisplayIcon", Path.Combine(installDirectory, GameFileName));
         key.SetValue("EstimatedSize", EstimateInstalledSize(installDirectory), RegistryValueKind.DWord);
     }
 
