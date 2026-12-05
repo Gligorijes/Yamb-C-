@@ -19,13 +19,13 @@ internal static class Program
 
         if (args.Length > 0 && string.Equals(args[0], "--uninstall", StringComparison.OrdinalIgnoreCase))
         {
-            Uninstall(silent);
+            Uninstall(silent, InstallerText.For(InstallerText.SystemDefault));
             return;
         }
 
         if (args.Length > 1 && string.Equals(args[0], "--install", StringComparison.OrdinalIgnoreCase))
         {
-            Install(args[1], desktopShortcut: false, silent: true);
+            Install(args[1], desktopShortcut: false, silent: true, InstallerText.For(InstallerText.SystemDefault));
             return;
         }
 
@@ -33,11 +33,15 @@ internal static class Program
         // installs into the default per-user location.
         if (silent)
         {
-            Install(DefaultInstallDirectory(), desktopShortcut: false, silent: true);
+            Install(DefaultInstallDirectory(), desktopShortcut: false, silent: true, InstallerText.For(InstallerText.SystemDefault));
             return;
         }
 
-        Application.Run(new SetupForm(Install, () => Uninstall(false), DefaultInstallDirectory()));
+        using var languageForm = new LanguageForm();
+        if (languageForm.ShowDialog() != DialogResult.OK)
+            return;
+
+        Application.Run(new SetupForm(languageForm.SelectedText, Install, Uninstall, DefaultInstallDirectory()));
     }
 
     internal static string DefaultInstallDirectory()
@@ -52,19 +56,19 @@ internal static class Program
             "Yamb");
     }
 
-    private static void Install(string directory, bool desktopShortcut, bool silent)
+    private static SetupResult Install(string directory, bool desktopShortcut, bool silent, InstallerText text)
     {
         try
         {
             if (string.IsNullOrWhiteSpace(directory))
-                throw new InvalidOperationException("Instalacioni direktorijum nije naveden.");
+                throw new InvalidOperationException(text.MissingDirectory);
 
             string fullPath = Path.GetFullPath(directory);
             Directory.CreateDirectory(fullPath);
 
             string exePath = Path.Combine(fullPath, GameFileName);
             if (IsRunning(exePath))
-                throw new InvalidOperationException("Yamb je još pokrenut. Zatvori igru pa pokušaj ponovo.");
+                throw new InvalidOperationException(text.StillRunning);
 
             WriteResource("Yamb.exe", exePath);
             WriteResource("LICENSE.txt", Path.Combine(fullPath, LicenseFileName));
@@ -83,35 +87,35 @@ internal static class Program
                 Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
                 "Microsoft", "Windows", "Start Menu", "Programs");
             Directory.CreateDirectory(startMenu);
-            CreateShortcut(Path.Combine(startMenu, "Yamb.lnk"), exePath, fullPath);
+            CreateShortcut(Path.Combine(startMenu, "Yamb.lnk"), exePath, fullPath, text.ShortcutDescription);
 
             if (desktopShortcut)
             {
                 string desktop = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
                 if (!string.IsNullOrWhiteSpace(desktop))
-                    CreateShortcut(Path.Combine(desktop, "Yamb.lnk"), exePath, fullPath);
+                    CreateShortcut(Path.Combine(desktop, "Yamb.lnk"), exePath, fullPath, text.ShortcutDescription);
             }
 
             WriteUninstallRegistry(fullPath, installedSetup);
 
-            if (!silent)
-                MessageBox.Show(
-                    $"Yamb je instaliran u:\n{fullPath}\n\nSačuvane partije i podešavanja ostaju na svom mestu.",
-                    "Instalacija završena",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+            return new SetupResult(true, text.InstallSuccess(fullPath), exePath);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                $"Instalacija nije uspela:\n{ex.Message}",
-                "Yamb – greška",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            if (!silent)
+            {
+                MessageBox.Show(
+                    text.InstallFailed(ex.Message),
+                    text.ErrorTitle,
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+
+            return new SetupResult(false, text.InstallFailed(ex.Message));
         }
     }
 
-    private static void Uninstall(bool silent)
+    private static SetupResult Uninstall(bool silent, InstallerText text)
     {
         try
         {
@@ -120,26 +124,27 @@ internal static class Program
             {
                 if (!silent)
                     MessageBox.Show(
-                        "Instalacija Yamb-a nije pronađena.",
-                        "Yamb – uklanjanje",
+                        text.NotFound,
+                        text.ConfirmRemoveTitle,
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Information);
-                return;
+                return new SetupResult(false, text.NotFound);
             }
 
             if (!silent)
             {
                 var result = MessageBox.Show(
-                    $"Da li želiš da ukloniš Yamb iz:\n{directory}\n\nSačuvane partije i podešavanja NEĆE biti obrisani.",
-                    "Uklanjanje Yamb-a",
+                    text.ConfirmRemove(directory),
+                    text.ConfirmRemoveTitle,
                     MessageBoxButtons.YesNo,
                     MessageBoxIcon.Question);
-                if (result != DialogResult.Yes) return;
+                if (result != DialogResult.Yes)
+                    return new SetupResult(false, string.Empty, Canceled: true);
             }
 
             string exePath = Path.Combine(directory, GameFileName);
             if (IsRunning(exePath))
-                throw new InvalidOperationException("Yamb je još pokrenut. Zatvori igru pa pokušaj ponovo.");
+                throw new InvalidOperationException(text.StillRunning);
 
             File.Delete(exePath);
             string license = Path.Combine(directory, LicenseFileName);
@@ -166,20 +171,20 @@ internal static class Program
 
             ScheduleSelfCleanup(directory);
 
-            if (!silent)
-                MessageBox.Show(
-                    "Yamb je uklonjen. Tvoje sačuvane partije i podešavanja su ostali.",
-                    "Uklanjanje završeno",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information);
+            return new SetupResult(true, text.RemoveSuccess);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(
-                $"Uklanjanje nije uspelo:\n{ex.Message}",
-                "Yamb – greška",
-                MessageBoxButtons.OK,
-                MessageBoxIcon.Error);
+            if (!silent)
+            {
+                MessageBox.Show(
+                    text.RemoveFailed(ex.Message),
+                    text.ErrorTitle,
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+
+            return new SetupResult(false, text.RemoveFailed(ex.Message));
         }
     }
 
@@ -247,7 +252,7 @@ internal static class Program
         }
     }
 
-    private static void CreateShortcut(string shortcutPath, string targetPath, string workingDirectory)
+    private static void CreateShortcut(string shortcutPath, string targetPath, string workingDirectory, string description)
     {
         try
         {
@@ -258,7 +263,7 @@ internal static class Program
             shortcut.TargetPath = targetPath;
             shortcut.WorkingDirectory = workingDirectory;
             shortcut.IconLocation = targetPath;
-            shortcut.Description = "Yamb – igra sa kockicama";
+            shortcut.Description = description;
             shortcut.Save();
         }
         catch

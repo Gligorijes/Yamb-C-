@@ -101,7 +101,7 @@ public partial class HelpView : UserControl
         UpdateStatusText.Foreground = (Brush)FindResource("MutedTextBrush");
         UpdateStatusText.Text = Localization.Text("L.Help.CheckingUpdates");
 
-        var result = new UpdateCheckResult(UpdateCheckStatus.Failed, null, null, null);
+        var result = new UpdateCheckResult(UpdateCheckStatus.Failed, null, null, null, null);
         try
         {
             result = await UpdateChecker.CheckAsync();
@@ -116,7 +116,7 @@ public partial class HelpView : UserControl
             case UpdateCheckStatus.Available:
                 UpdateStatusText.Foreground = (Brush)FindResource("AccentBrush");
                 UpdateStatusText.Text = Localization.Format("L.Help.UpdateAvailable", result.LatestVersion ?? "");
-                _releaseUrl = result.ReleaseUrl;
+                _releaseUrl = result.DownloadUrl ?? result.ReleaseUrl;
                 OpenUpdateButton.Visibility = string.IsNullOrWhiteSpace(_releaseUrl)
                     ? Visibility.Collapsed
                     : Visibility.Visible;

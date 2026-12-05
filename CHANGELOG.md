@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.2.2] - 2026-12-04
+- Instalater je redizajniran u tamnu temu sa zaglavljem inspirisanim igrom: pet kockica, naziv „Yamb“, opis „Balkanska igra kockicama“ i verzija na jednom mestu.
+- Pre instalacije sada se bira jezik instalatera (srpski ili engleski).
+- Dodat je jasan izbor instalacionog foldera sa dugmetom „Promeni…“, prečica na Desktopu i opcija da se Yamb odmah pokrene posle instalacije.
+- Status instalacije i uklanjanja se sada prikazuje unutar prozora, umesto u odvojenim porukama.
+- Dugme „Zatvori“ sada ispravno zatvara instalater; `Esc` radi isto, a `Enter` pokreće instalaciju.
+- Uklanjanje više ne prikazuje dodatnu poruku o uspehu jer je rezultat vidljiv u prozoru.
+
 ## [1.2.1] - 2026-12-04
 - Kockice sada imaju kraće i kontrolisanije bacanje: kratak pad, blago rasipanje i tumbanje, mali odskok i suptilan 3D gradijent na površini.
 - Dodati su tihi, umirujući zvučni efekti za bacanje, zadržavanje kockice, upis rezultata, Jamb, pobedu i poraz; zvuk se može isključiti u podešavanjima.

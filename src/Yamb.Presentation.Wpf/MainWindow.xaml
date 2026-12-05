@@ -127,6 +127,34 @@
                                                FontSize="10.5"
                                                Foreground="{DynamicResource MutedTextBrush}"
                                                Margin="0,2,0,0" />
+                                    <Button x:Name="UpdateButton"
+                                            Visibility="Collapsed"
+                                            Margin="0,6,0,0"
+                                            Padding="10,4"
+                                            HorizontalAlignment="Left"
+                                            Background="{DynamicResource AccentSoftBrush}"
+                                            BorderBrush="{DynamicResource AccentBrush}"
+                                            BorderThickness="1"
+                                            Foreground="{DynamicResource TextBrush}"
+                                            FontFamily="{StaticResource AppFontFamily}"
+                                            FontSize="10.5"
+                                            FontWeight="SemiBold"
+                                            Cursor="Hand"
+                                            Click="OnUpdateButtonClick"
+                                            AutomationProperties.AutomationId="NavUpdate"
+                                            AutomationProperties.Name="{DynamicResource L.Update.Button}">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE895;"
+                                                       FontFamily="Segoe MDL2 Assets"
+                                                       FontSize="11"
+                                                       Margin="0,0,6,0"
+                                                       VerticalAlignment="Center"
+                                                       Foreground="{DynamicResource AccentBrush}" />
+                                            <TextBlock x:Name="UpdateButtonText"
+                                                       Text="{DynamicResource L.Update.Button}"
+                                                       VerticalAlignment="Center" />
+                                        </StackPanel>
+                                    </Button>
                                 </StackPanel>
                             </StackPanel>
 

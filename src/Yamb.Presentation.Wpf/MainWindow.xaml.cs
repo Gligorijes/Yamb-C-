@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     private bool _isFullscreen;
     private string _breadcrumbKey = "L.Nav.Menu";
     private WindowState _previousState = WindowState.Normal;
+    private string? _updateReleaseUrl;
 
     public MainWindow(
         IGameService gameService,
@@ -53,6 +54,7 @@ public partial class MainWindow : Window
         BreadcrumbText.Text = Localization.Text(_breadcrumbKey);
         FullscreenButton.ToolTip = Localization.Text(
             _isFullscreen ? "L.Main.ExitFullscreen" : "L.Main.Fullscreen");
+        RefreshUpdateButtonText();
     }
 
     private async void OnWindowLoaded(object sender, RoutedEventArgs e)
@@ -61,6 +63,7 @@ public partial class MainWindow : Window
         if (_started) return;
         _started = true;
         await ShowMenuAsync();
+        _ = CheckForUpdatesInBackgroundAsync();
     }
 
     private async Task ShowMenuAsync()
@@ -136,6 +139,113 @@ public partial class MainWindow : Window
                 this,
                 Localization.Format("L.Settings.SupportOpenError", KofiUrl),
                 Localization.Text("L.Settings.SupportOpenErrorTitle"),
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
+        }
+    }
+
+    private async Task CheckForUpdatesInBackgroundAsync()
+    {
+        try
+        {
+            // Show a cached result immediately so the button appears even offline.
+            if (!string.IsNullOrWhiteSpace(WpfSettings.LatestAvailableVersion)
+                && UpdateChecker.IsNewer(WpfSettings.LatestAvailableVersion, BuildInfo.Version))
+            {
+                _updateReleaseUrl = WpfSettings.LatestReleaseUrl;
+                ShowUpdateAvailable(WpfSettings.LatestAvailableVersion);
+            }
+
+            var lastCheck = WpfSettings.LastUpdateCheckUtc;
+            if (lastCheck.HasValue && DateTime.UtcNow - lastCheck.Value < TimeSpan.FromHours(6))
+                return;
+
+            var result = await UpdateChecker.CheckAsync();
+            WpfSettings.LastUpdateCheckUtc = DateTime.UtcNow;
+
+            if (result.Status == UpdateCheckStatus.Available && !string.IsNullOrWhiteSpace(result.LatestVersion))
+            {
+                string? bestUrl = result.ReleaseUrl ?? result.DownloadUrl;
+                WpfSettings.LatestAvailableVersion = result.LatestVersion;
+                WpfSettings.LatestReleaseUrl = bestUrl;
+                WpfSettings.Save();
+                _updateReleaseUrl = bestUrl;
+                ShowUpdateAvailable(result.LatestVersion);
+                return;
+            }
+
+            if (result.Status == UpdateCheckStatus.UpToDate)
+            {
+                WpfSettings.LatestAvailableVersion = null;
+                WpfSettings.LatestReleaseUrl = null;
+                WpfSettings.Save();
+                HideUpdateButton();
+            }
+            // On failure keep cached state (might just be offline).
+        }
+        catch
+        {
+            // Update check is optional and must never affect app startup.
+        }
+    }
+
+    private void HideUpdateButton()
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.Invoke(HideUpdateButton);
+            return;
+        }
+
+        UpdateButton.Visibility = Visibility.Collapsed;
+        UpdateButton.ToolTip = null;
+        UpdateButtonText.Text = Localization.Text("L.Update.Button");
+    }
+
+    private void ShowUpdateAvailable(string latestVersion)
+    {
+        if (!Dispatcher.CheckAccess())
+        {
+            Dispatcher.Invoke(() => ShowUpdateAvailable(latestVersion));
+            return;
+        }
+
+        UpdateButton.Visibility = Visibility.Visible;
+        UpdateButton.ToolTip = Localization.Format("L.Update.AvailableTooltip", latestVersion);
+        UpdateButtonText.Text = Localization.Format("L.Update.ButtonWithVersion", latestVersion);
+    }
+
+    private void RefreshUpdateButtonText()
+    {
+        if (UpdateButton.Visibility != Visibility.Visible) return;
+        string version = WpfSettings.LatestAvailableVersion ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(version))
+        {
+            UpdateButtonText.Text = Localization.Text("L.Update.Button");
+            UpdateButton.ToolTip = Localization.Text("L.Update.Button");
+            return;
+        }
+
+        UpdateButton.ToolTip = Localization.Format("L.Update.AvailableTooltip", version);
+        UpdateButtonText.Text = Localization.Format("L.Update.ButtonWithVersion", version);
+    }
+
+    private void OnUpdateButtonClick(object sender, RoutedEventArgs e)
+    {
+        string url = _updateReleaseUrl
+            ?? WpfSettings.LatestReleaseUrl
+            ?? "https://github.com/Gligorijes/Yamb-C-/releases/latest";
+
+        try
+        {
+            Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            MessageBox.Show(
+                this,
+                Localization.Format("L.Help.UpdateError", url),
+                Localization.Text("L.Help.UpdateErrorTitle"),
                 MessageBoxButton.OK,
                 MessageBoxImage.Warning);
         }

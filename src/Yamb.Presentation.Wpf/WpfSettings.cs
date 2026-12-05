@@ -64,6 +64,12 @@ public static class WpfSettings
         set => _animationFps = Math.Clamp(value, MinAnimationFps, MaxAnimationFps);
     }
 
+    public static DateTime? LastUpdateCheckUtc { get; set; }
+
+    public static string? LatestAvailableVersion { get; set; }
+
+    public static string? LatestReleaseUrl { get; set; }
+
     public static string? LastError { get; private set; }
 
     public static void Load()
@@ -89,6 +95,9 @@ public static class WpfSettings
             ReduceMotion = data.ReduceMotion ?? false;
             SoundEnabled = data.SoundEnabled ?? true;
             AnimationFps = data.AnimationFps ?? DefaultAnimationFps;
+            LastUpdateCheckUtc = data.LastUpdateCheckUtc;
+            LatestAvailableVersion = string.IsNullOrWhiteSpace(data.LatestAvailableVersion) ? null : data.LatestAvailableVersion;
+            LatestReleaseUrl = string.IsNullOrWhiteSpace(data.LatestReleaseUrl) ? null : data.LatestReleaseUrl;
         }
         catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
         {
@@ -116,7 +125,10 @@ public static class WpfSettings
                 AutoCalculate = AutoCalculate,
                 ReduceMotion = ReduceMotion,
                 SoundEnabled = SoundEnabled,
-                AnimationFps = AnimationFps
+                AnimationFps = AnimationFps,
+                LastUpdateCheckUtc = LastUpdateCheckUtc,
+                LatestAvailableVersion = LatestAvailableVersion,
+                LatestReleaseUrl = LatestReleaseUrl
             };
 
             tempPath = FilePath + ".tmp";
@@ -149,6 +161,9 @@ public static class WpfSettings
         ReduceMotion = false;
         SoundEnabled = true;
         AnimationFps = DefaultAnimationFps;
+        LastUpdateCheckUtc = null;
+        LatestAvailableVersion = null;
+        LatestReleaseUrl = null;
     }
 
     private sealed class SettingsData
@@ -172,5 +187,11 @@ public static class WpfSettings
         public bool? SoundEnabled { get; set; }
 
         public int? AnimationFps { get; set; }
+
+        public DateTime? LastUpdateCheckUtc { get; set; }
+
+        public string? LatestAvailableVersion { get; set; }
+
+        public string? LatestReleaseUrl { get; set; }
     }
 }

@@ -16,6 +16,7 @@ public sealed record UpdateCheckResult(
     UpdateCheckStatus Status,
     string? LatestVersion,
     string? ReleaseUrl,
+    string? DownloadUrl,
     string? Error);
 
 /// <summary>
@@ -37,16 +38,21 @@ public static class UpdateChecker
 
             var release = await response.Content.ReadFromJsonAsync<GitHubRelease>(cancellationToken);
             if (string.IsNullOrWhiteSpace(release?.TagName))
-                return new UpdateCheckResult(UpdateCheckStatus.Failed, null, null, "empty release");
+                return new UpdateCheckResult(UpdateCheckStatus.Failed, null, null, null, "empty release");
 
-            string latest = release.TagName.TrimStart('v', 'V');
+            string latest = release.TagName.TrimStart('v', 'V').Trim();
+            string? downloadUrl = release.Assets?
+                .FirstOrDefault(a => string.Equals(a.Name, "YambSetup.exe", StringComparison.OrdinalIgnoreCase))
+                ?.BrowserDownloadUrl;
+            downloadUrl ??= release.HtmlUrl;
+
             return IsNewer(latest, BuildInfo.Version)
-                ? new UpdateCheckResult(UpdateCheckStatus.Available, latest, release.HtmlUrl, null)
-                : new UpdateCheckResult(UpdateCheckStatus.UpToDate, latest, release.HtmlUrl, null);
+                ? new UpdateCheckResult(UpdateCheckStatus.Available, latest, release.HtmlUrl, downloadUrl, null)
+                : new UpdateCheckResult(UpdateCheckStatus.UpToDate, latest, release.HtmlUrl, downloadUrl, null);
         }
-        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or NotSupportedException)
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException or NotSupportedException or InvalidOperationException)
         {
-            return new UpdateCheckResult(UpdateCheckStatus.Failed, null, null, ex.Message);
+            return new UpdateCheckResult(UpdateCheckStatus.Failed, null, null, null, ex.Message);
         }
     }
 
@@ -79,5 +85,17 @@ public static class UpdateChecker
 
         [JsonPropertyName("html_url")]
         public string? HtmlUrl { get; set; }
+
+        [JsonPropertyName("assets")]
+        public List<GitHubAsset>? Assets { get; set; }
+    }
+
+    private sealed class GitHubAsset
+    {
+        [JsonPropertyName("name")]
+        public string? Name { get; set; }
+
+        [JsonPropertyName("browser_download_url")]
+        public string? BrowserDownloadUrl { get; set; }
     }
 }
