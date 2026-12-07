@@ -3,12 +3,14 @@
 ## [Unreleased]
 
 ## [1.2.2] - 2026-12-04
-- Instalater je redizajniran u tamnu temu sa zaglavljem inspirisanim igrom: pet kockica, naziv „Yamb“, opis „Balkanska igra kockicama“ i verzija na jednom mestu.
+- Instalater je redizajniran u tamnu temu sa zaglavljem inspirisanim igrom: pet kockica, naziv "Yamb", opis "Balkanska igra kockicama" i verzija na jednom mestu.
 - Pre instalacije sada se bira jezik instalatera (srpski ili engleski).
-- Dodat je jasan izbor instalacionog foldera sa dugmetom „Promeni…“, prečica na Desktopu i opcija da se Yamb odmah pokrene posle instalacije.
+- Dodat je jasan izbor instalacionog foldera sa dugmetom "Promeni...", precica na Desktopu i opcija da se Yamb odmah pokrene posle instalacije.
 - Status instalacije i uklanjanja se sada prikazuje unutar prozora, umesto u odvojenim porukama.
-- Dugme „Zatvori“ sada ispravno zatvara instalater; `Esc` radi isto, a `Enter` pokreće instalaciju.
-- Uklanjanje više ne prikazuje dodatnu poruku o uspehu jer je rezultat vidljiv u prozoru.
+- Dugme "Zatvori" sada ispravno zatvara instalater; `Esc` radi isto, a `Enter` pokrece instalaciju.
+- Uklanjanje vise ne prikazuje dodatnu poruku o uspehu jer je rezultat vidljiv u prozoru.
+- Dodat je updater u aplikaciji (bez sopstvenog servera): pozadinska provera GitHub izdanja i dugme "Ažuriraj" pored verzije kada postoji nova verzija.
+- Dodat je LAN multiplayer MVP (dva računara na istoj mreži): domaćin kreira partiju, gost se pridružuje preko IP:port adrese, potezi se sinhronizuju preko hosta.
 
 ## [1.2.1] - 2026-12-04
 - Kockice sada imaju kraće i kontrolisanije bacanje: kratak pad, blago rasipanje i tumbanje, mali odskok i suptilan 3D gradijent na površini.
