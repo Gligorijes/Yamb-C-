@@ -18,9 +18,6 @@ public enum AppLanguage
 
 public static class WpfSettings
 {
-    public const int MinAnimationFps = 24;
-    public const int MaxAnimationFps = 999;
-    public const int DefaultAnimationFps = 165;
     public const string DataDirectoryEnvironmentVariable = "YAMB_DATA_DIR";
 
     public static string DataDirectory
@@ -56,13 +53,8 @@ public static class WpfSettings
 
     public static bool SoundEnabled { get; set; } = true;
 
-    private static int _animationFps = DefaultAnimationFps;
-
-    public static int AnimationFps
-    {
-        get => _animationFps;
-        set => _animationFps = Math.Clamp(value, MinAnimationFps, MaxAnimationFps);
-    }
+    // Animations always run at max smoothness; kept for settings compatibility.
+    public static int AnimationFps { get; set; } = 120;
 
     public static DateTime? LastUpdateCheckUtc { get; set; }
 
@@ -94,7 +86,7 @@ public static class WpfSettings
             AutoCalculate = data.AutoCalculate ?? true;
             ReduceMotion = data.ReduceMotion ?? false;
             SoundEnabled = data.SoundEnabled ?? true;
-            AnimationFps = data.AnimationFps ?? DefaultAnimationFps;
+            AnimationFps = 120;
             LastUpdateCheckUtc = data.LastUpdateCheckUtc;
             LatestAvailableVersion = string.IsNullOrWhiteSpace(data.LatestAvailableVersion) ? null : data.LatestAvailableVersion;
             LatestReleaseUrl = string.IsNullOrWhiteSpace(data.LatestReleaseUrl) ? null : data.LatestReleaseUrl;
@@ -125,7 +117,7 @@ public static class WpfSettings
                 AutoCalculate = AutoCalculate,
                 ReduceMotion = ReduceMotion,
                 SoundEnabled = SoundEnabled,
-                AnimationFps = AnimationFps,
+                AnimationFps = 120,
                 LastUpdateCheckUtc = LastUpdateCheckUtc,
                 LatestAvailableVersion = LatestAvailableVersion,
                 LatestReleaseUrl = LatestReleaseUrl
@@ -160,7 +152,7 @@ public static class WpfSettings
         AutoCalculate = true;
         ReduceMotion = false;
         SoundEnabled = true;
-        AnimationFps = DefaultAnimationFps;
+        AnimationFps = 120;
         LastUpdateCheckUtc = null;
         LatestAvailableVersion = null;
         LatestReleaseUrl = null;

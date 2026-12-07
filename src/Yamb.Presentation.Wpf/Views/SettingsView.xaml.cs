@@ -521,8 +521,7 @@ public partial class SettingsView : UserControl
         DiceSixRadio.IsChecked = WpfSettings.DiceCount == 6;
         SizeSlider.Value = WpfSettings.DieSize;
         SizeText.Text = $"{(int)WpfSettings.DieSize} px";
-        AnimationFpsSlider.Value = WpfSettings.AnimationFps;
-        AnimationFpsText.Text = $"{WpfSettings.AnimationFps} fps";
+
     }
 
     private void SaveSettings()
@@ -623,14 +622,6 @@ public partial class SettingsView : UserControl
         RenderPreview();
     }
 
-    private void OnAnimationFpsChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (!_loaded) return;
-
-        WpfSettings.AnimationFps = (int)Math.Round(e.NewValue);
-        if (AnimationFpsText is not null) AnimationFpsText.Text = $"{WpfSettings.AnimationFps} fps";
-        SaveSettings();
-    }
 
     private void RenderPreview()
     {

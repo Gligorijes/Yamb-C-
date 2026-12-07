@@ -243,7 +243,6 @@ public static class Localization
         ["L.Settings.DiceSix"] = ("6", "6"),
         ["L.Settings.DiceUnit"] = ("kockica", "dice"),
         ["L.Settings.Size"] = ("VELIČINA KOCKICA", "DICE SIZE"),
-        ["L.Settings.AnimationFps"] = ("BRZINA ANIMACIJA (FPS)", "ANIMATION FPS"),
         ["L.Settings.AnimationFpsHint"] = ("Broj frejmova u sekundi za sve animacije (24–999).", "Frames per second for all animations (24-999)."),
         ["L.Settings.ReduceMotion"] = ("SMANJI ANIMACIJE", "REDUCED MOTION"),
         ["L.Settings.ReduceMotionOption"] = ("Isključi animacije i odmah prikaži konačno stanje.", "Turn animations off and show the final state immediately."),

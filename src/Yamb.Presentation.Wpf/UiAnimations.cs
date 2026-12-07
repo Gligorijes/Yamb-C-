@@ -136,19 +136,11 @@ public static class UiAnimations
 
     public static T AtDisplayRate<T>(T timeline) where T : Timeline
     {
-        timeline.SetValue(Timeline.DesiredFrameRateProperty, WpfSettings.AnimationFps);
+        timeline.SetValue(Timeline.DesiredFrameRateProperty, 120);
         return timeline;
     }
 
-    /// <summary>
-    /// Scales the fixed animation timings by the selected FPS. 165 FPS is the
-    /// calibrated baseline, so the default experience stays identical.
-    /// </summary>
-    public static double RollScale =>
-        WpfSettings.ReduceMotion
-            ? 0
-            : (double)WpfSettings.DefaultAnimationFps /
-              Math.Clamp(WpfSettings.AnimationFps, WpfSettings.MinAnimationFps, WpfSettings.MaxAnimationFps);
+    public static double RollScale => WpfSettings.ReduceMotion ? 0 : 1;
 
     public static TimeSpan RollTime(double baselineMilliseconds) =>
         WpfSettings.ReduceMotion

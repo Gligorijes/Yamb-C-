@@ -91,14 +91,12 @@ public class UiAnimationsTests
     }
 
     [Fact]
-    public void DefaultFpsUsesCalibratedBaseline()
+    public void DefaultAnimationsRunAtFullSpeed()
     {
         bool previousMotion = WpfSettings.ReduceMotion;
-        int previousFps = WpfSettings.AnimationFps;
         try
         {
             WpfSettings.ReduceMotion = false;
-            WpfSettings.AnimationFps = WpfSettings.DefaultAnimationFps;
 
             UiAnimations.RollScale.Should().Be(1);
             UiAnimations.RollDuration(6).Should().Be(UiAnimations.RollTime(
@@ -107,7 +105,6 @@ public class UiAnimationsTests
         finally
         {
             WpfSettings.ReduceMotion = previousMotion;
-            WpfSettings.AnimationFps = previousFps;
         }
     }
 }
