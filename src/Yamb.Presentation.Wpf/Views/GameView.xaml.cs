@@ -76,6 +76,8 @@ public partial class GameView : UserControl
     private readonly Action _onExitToMenu;
     private readonly Action _onGameOver;
     private readonly Action _onHelp;
+    private readonly int _localPlayerIndex; // -1 = local hotseat/bot, 0/1 = LAN fixed seat
+    private readonly Lan.LanSession? _lanSession;
 
     private readonly Brush _panelGradientBrush;
     private readonly Brush _borderBrush;
@@ -114,12 +116,17 @@ public partial class GameView : UserControl
     private bool _busy;
     private bool _botRunning;
     private readonly CancellationTokenSource _botCts = new();
+    private readonly System.Windows.Threading.DispatcherTimer? _lanPollTimer;
+
+    private bool IsLan => _lanSession is not null;
 
     public GameView(
         IGameService gameService,
         IBotAdvisor botAdvisor,
         GameRuleset rules,
         Guid gameId,
+        int localPlayerIndex,
+        Lan.LanSession? lanSession,
         Action onExitToMenu,
         Action onGameOver,
         Action onHelp)
@@ -129,9 +136,17 @@ public partial class GameView : UserControl
         _botAdvisor = botAdvisor;
         _rules = rules;
         _gameId = gameId;
+        _localPlayerIndex = localPlayerIndex;
+        _lanSession = lanSession;
         _onExitToMenu = onExitToMenu;
         _onGameOver = onGameOver;
         _onHelp = onHelp;
+
+        if (IsLan)
+        {
+            _lanPollTimer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
+            _lanPollTimer.Tick += async (_, _) => await PollLanAsync();
+        }
 
         _panelGradientBrush = (Brush)FindResource("PanelGradientBrush");
         _borderBrush = (Brush)FindResource("BorderBrush");
@@ -159,22 +174,28 @@ public partial class GameView : UserControl
         };
         _dieSurfaces = _dieBrushes.Select(MakeDieSurface).ToArray();
 
-        Loaded += OnViewLoaded;
-        Unloaded += OnViewUnloaded;
+        Loaded += OnLoaded;
+        Unloaded += OnUnloaded;
         PreviewKeyDown += OnPreviewKeyDown;
     }
 
-    private async void OnViewLoaded(object sender, RoutedEventArgs e)
+    private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         await RefreshAsync();
         Keyboard.Focus(this);
+        _lanPollTimer?.Start();
     }
 
-    private void OnViewUnloaded(object sender, RoutedEventArgs e)
+    private async void OnUnloaded(object sender, RoutedEventArgs e)
     {
         _botCts.Cancel();
-        Loaded -= OnViewLoaded;
-        Unloaded -= OnViewUnloaded;
+        _lanPollTimer?.Stop();
+        if (_lanSession is not null)
+        {
+            try { await _lanSession.DisposeAsync(); } catch { }
+        }
+        Loaded -= OnLoaded;
+        Unloaded -= OnUnloaded;
         PreviewKeyDown -= OnPreviewKeyDown;
     }
 
@@ -241,7 +262,7 @@ public partial class GameView : UserControl
     private async void OnRollClick(object sender, RoutedEventArgs e)
     {
         var game = _lastGame;
-        if (game is null || IsBotTurn(game)) return;
+        if (game is null || !IsLocalTurn(game)) return;
         await ExecuteAsync(async () =>
         {
             int playerIndex = game.CurrentPlayerIndex;
@@ -432,7 +453,7 @@ public partial class GameView : UserControl
     private async Task OnCellClick(int playerIndex, Column column, Row row)
     {
         var game = _lastGame;
-        if (game is null || playerIndex != game.CurrentPlayerIndex || IsBotTurn(game)) return;
+        if (game is null || playerIndex != game.CurrentPlayerIndex || !IsLocalTurn(game)) return;
 
         await ExecuteAsync(async () =>
         {
@@ -525,7 +546,7 @@ public partial class GameView : UserControl
     private async Task OnDieClick(int playerIndex, int dieIndex)
     {
         var game = _lastGame;
-        if (game is null || playerIndex != game.CurrentPlayerIndex || IsBotTurn(game)) return;
+        if (game is null || playerIndex != game.CurrentPlayerIndex || !IsLocalTurn(game)) return;
         if (game.RollNumber < 1 || game.RollNumber >= _rules.MaxRollsPerTurn) return;
 
         await ExecuteAsync(async () =>
@@ -552,6 +573,24 @@ public partial class GameView : UserControl
         {
             _busy = false;
         }
+    }
+
+    private bool IsLocalTurn(GameDto game)
+    {
+        if (game.Mode == GameMode.VersusComputer)
+            return game.CurrentPlayerIndex == 0;
+        if (IsLan)
+            return game.CurrentPlayerIndex == _localPlayerIndex;
+        return true; // hotseat: current player acts locally
+    }
+
+    private bool IsWaitingForRemote(GameDto game)
+    {
+        if (game.Mode == GameMode.VersusComputer)
+            return game.CurrentPlayerIndex == 1;
+        if (IsLan)
+            return game.CurrentPlayerIndex != _localPlayerIndex;
+        return false;
     }
 
     private static bool IsBotTurn(GameDto game) =>
@@ -694,7 +733,7 @@ public partial class GameView : UserControl
         _diceCache[game.CurrentPlayerIndex] = game.Dice;
 
         _availableMoves.Clear();
-        if (!game.IsGameOver && game.RollNumber > 0)
+        if (!game.IsGameOver && game.RollNumber > 0 && IsLocalTurn(game))
         {
             var moves = await _gameService.GetAvailableMovesAsync(_gameId, game.CurrentPlayerIndex);
             foreach (var move in moves)
@@ -713,11 +752,32 @@ public partial class GameView : UserControl
 
         if (game.IsGameOver)
         {
+            _lanPollTimer?.Stop();
             await HandleGameOverAsync(game);
             return;
         }
 
         if (IsBotTurn(game)) _ = RunBotTurnAsync();
+    }
+
+    private async Task PollLanAsync()
+    {
+        if (!IsLan || _busy || _gameOverHandled) return;
+        if (_lastGame is not null && IsLocalTurn(_lastGame)) return; // no need to poll on our turn
+        try
+        {
+            await RefreshAsync();
+        }
+        catch
+        {
+            if (_gameOverHandled) return;
+            _lanPollTimer?.Stop();
+            MessageBox.Show(Window.GetWindow(this),
+                Localization.Text("L.Game.LanDisconnected"),
+                Localization.Text("L.New.LanErrorTitle"),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            _onExitToMenu();
+        }
     }
 
     private async Task HandleGameOverAsync(GameDto game)
@@ -750,7 +810,7 @@ public partial class GameView : UserControl
             _ => L("L.Game.SheetComplete")
         });
 
-        await _gameService.DeleteGameAsync(_gameId);
+        try { await _gameService.DeleteGameAsync(_gameId); } catch { /* best effort */ }
 
         ShowPopup(L("L.Game.GameOver"), message.ToString(), (L("L.Game.Ok"), OnGameOverConfirmed));
     }

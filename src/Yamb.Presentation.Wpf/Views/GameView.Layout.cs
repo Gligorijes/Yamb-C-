@@ -25,6 +25,7 @@ public partial class GameView : UserControl
         {
             GameMode.VersusComputer => L("L.Game.Bot"),
             GameMode.TwoPlayer => L("L.Game.TwoPlayer"),
+            GameMode.Lan => L("L.Game.Lan"),
             _ => L("L.Game.SinglePlayer")
         };
         _columns = game.Columns;

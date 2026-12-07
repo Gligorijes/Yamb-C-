@@ -139,6 +139,27 @@ public static class Localization
         ["L.New.Bot"] = ("bot", "bot"),
         ["L.New.BotBadge"] = ("AI", "AI"),
         ["L.New.BotSubtitle"] = ("Pametni protivnik", "Smart opponent"),
+        ["L.New.Lan"] = ("LAN", "LAN"),
+        ["L.New.LanBadge"] = ("2P", "2P"),
+        ["L.New.LanSubtitle"] = ("Dva računara na istoj mreži", "Two computers on the same network"),
+        ["L.New.LanRole"] = ("Uloga", "Role"),
+        ["L.New.LanHost"] = ("Domaćin (kreiraj)", "Host (create)"),
+        ["L.New.LanJoin"] = ("Pridruži se", "Join"),
+        ["L.New.LanAddress"] = ("Adresa domaćina (IP:port)", "Host address (IP:port)"),
+        ["L.New.LanYourName"] = ("Vaše ime", "Your name"),
+        ["L.New.LanHint"] = ("Domaćin kreira partiju i sačeka. Drugi igrač upiše IP adresu domaćina (npr. 192.168.1.5:7777).", "Host creates the game and waits. The other player enters the host IP address (e.g. 192.168.1.5:7777)."),
+        ["L.New.LanWaiting"] = ("Čekam drugog igrača... Vaša adresa: {0}", "Waiting for another player... Your address: {0}"),
+        ["L.New.LanConnecting"] = ("Povezivanje na {0}...", "Connecting to {0}..."),
+        ["L.New.LanConnected"] = ("Povezano. Partija kreće...", "Connected. Starting..."),
+        ["L.New.LanErrorTitle"] = ("LAN greška", "LAN error"),
+        ["L.New.LanHostStart"] = ("Kreiraj LAN partiju", "Create LAN game"),
+        ["L.New.LanJoinStart"] = ("Pridruži se partiji", "Join game"),
+        ["L.New.LanCancel"] = ("Otkaži", "Cancel"),
+        ["L.New.LanBadAddress"] = ("Unesite adresu domaćina u obliku IP:port.", "Enter host address as IP:port."),
+        ["L.Game.Lan"] = ("lan partija", "LAN game"),
+        ["L.Game.WaitingOpponent"] = ("Čeka se potez drugog igrača...", "Waiting for the other player's move..."),
+        ["L.Game.LanDisconnected"] = ("LAN veza je prekinuta.", "LAN connection lost."),
+        ["L.SavedGames.Mode.Lan"] = ("LAN", "LAN"),
         ["L.New.BotName"] = ("Ime bota", "Bot name"),
         ["L.New.DefaultBot"] = ("Bot", "Bot"),
         ["L.New.Step3"] = ("KORAK 3 · IMENA", "STEP 3 · NAMES"),
@@ -685,3 +706,4 @@ public static class Localization
         ["L.Game.Die.White"] = ("bela", "white")
     };
 }
+

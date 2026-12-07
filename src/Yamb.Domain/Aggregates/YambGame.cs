@@ -66,7 +66,7 @@ public sealed class YambGame
             throw new DomainException("Yamb supports at most 2 players.");
         if (Mode == GameMode.SinglePlayer && players.Count != 1)
             throw new DomainException("Single player mode requires exactly one player.");
-        if (Mode is GameMode.TwoPlayer or GameMode.VersusComputer && players.Count != 2)
+        if (Mode is GameMode.TwoPlayer or GameMode.VersusComputer or GameMode.Lan && players.Count != 2)
             throw new DomainException("Two player mode requires exactly two players.");
 
         Players = players;
@@ -353,3 +353,4 @@ public sealed class YambGame
         };
     }
 }
+

@@ -253,7 +253,7 @@ public partial class MainWindow : Window
 
     private void OnNewGameRequested()
     {
-        Navigate(new NewGameView(OnGameStartRequested, GoMenu), "L.Nav.NewGame");
+        Navigate(new NewGameView(_gameService, OnGameStartRequested, OnLanGameReady, GoMenu), "L.Nav.NewGame");
     }
 
     private async void OnGameStartRequested(StartGameCommand command)
@@ -261,12 +261,17 @@ public partial class MainWindow : Window
         try
         {
             var game = await _gameService.StartGameAsync(command);
-            ShowGame(game.Id);
+            ShowGame(_gameService, game.Id, localPlayerIndex: -1, lanSession: null);
         }
         catch (Exception ex)
         {
             MessageBox.Show(this, ErrorText.From(ex), Localization.Text("L.App.ErrorTitle"), MessageBoxButton.OK, MessageBoxImage.Warning);
         }
+    }
+
+    private void OnLanGameReady(IGameService service, Guid gameId, int localPlayerIndex, Lan.LanSession session)
+    {
+        ShowGame(service, gameId, localPlayerIndex, session);
     }
 
     private async void OnResumeRequested()
@@ -292,8 +297,13 @@ public partial class MainWindow : Window
 
     private void ShowGame(Guid gameId)
     {
+        ShowGame(_gameService, gameId, localPlayerIndex: -1, lanSession: null);
+    }
+
+    private void ShowGame(IGameService service, Guid gameId, int localPlayerIndex, Lan.LanSession? lanSession)
+    {
         Navigate(
-            new GameView(_gameService, _botAdvisor, _rules, gameId, GoMenu, OnGameCompleted, () => ShowHelp(1)),
+            new GameView(service, _botAdvisor, _rules, gameId, localPlayerIndex, lanSession, GoMenu, OnGameCompleted, () => ShowHelp(1)),
             "L.Nav.Game");
     }
 

@@ -237,6 +237,8 @@
                              <ColumnDefinition Width="*" />
                              <ColumnDefinition Width="12" />
                              <ColumnDefinition Width="*" />
+                             <ColumnDefinition Width="12" />
+                             <ColumnDefinition Width="*" />
                          </Grid.ColumnDefinitions>
 
                          <RadioButton x:Name="SingleRadio"
@@ -323,6 +325,44 @@
                                  </StackPanel>
                              </Grid>
                          </RadioButton>
+
+                         <RadioButton x:Name="LanRadio"
+                                      Grid.Column="6"
+                                      MinHeight="126"
+                                      Style="{StaticResource ModeCardStyle}"
+                                      Checked="OnModeChanged"
+                                      AutomationProperties.AutomationId="ModeLan">
+                             <Grid>
+                                 <StackPanel>
+                                     <Grid HorizontalAlignment="Left">
+                                         <TextBlock Text="LAN"
+                                                    FontSize="18"
+                                                    FontWeight="Bold"
+                                                    Foreground="{DynamicResource AccentBrush}" />
+                                         <Border Background="{DynamicResource AccentBrush}"
+                                                 CornerRadius="5"
+                                                 Padding="5,1"
+                                                 Margin="44,2,0,0"
+                                                 HorizontalAlignment="Left"
+                                                 VerticalAlignment="Center">
+                                             <TextBlock Text="{DynamicResource L.New.LanBadge}"
+                                                        FontSize="9"
+                                                        FontWeight="Bold"
+                                                        Foreground="{DynamicResource OnAccentBrush}" />
+                                         </Border>
+                                     </Grid>
+                                     <TextBlock Text="{DynamicResource L.New.Lan}"
+                                                FontSize="14"
+                                                FontWeight="SemiBold"
+                                                Margin="0,4,0,0" />
+                                     <TextBlock Text="{DynamicResource L.New.LanSubtitle}"
+                                                FontSize="11"
+                                                Foreground="{DynamicResource MutedTextBrush}"
+                                                TextWrapping="Wrap"
+                                                Margin="0,6,0,0" />
+                                 </StackPanel>
+                             </Grid>
+                         </RadioButton>
                      </Grid>
                  </StackPanel>
              </Border>
@@ -371,6 +411,50 @@
                                  Height="42"
                                  IsEnabled="False"
                                  AutomationProperties.AutomationId="Player2Name" />
+                    </StackPanel>
+
+                    <StackPanel x:Name="LanGroup" Visibility="Collapsed" Margin="0,16,0,0">
+                        <TextBlock Text="{DynamicResource L.New.LanHint}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource MutedTextBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,10" />
+                        <TextBlock Text="{DynamicResource L.New.LanRole}"
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource MutedTextBrush}"
+                                   Margin="0,0,0,6" />
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                            <RadioButton x:Name="LanHostRadio"
+                                         Content="{DynamicResource L.New.LanHost}"
+                                         IsChecked="True"
+                                         GroupName="LanRole"
+                                         Checked="OnLanRoleChanged"
+                                         Margin="0,0,18,0"
+                                         AutomationProperties.AutomationId="LanHost" />
+                            <RadioButton x:Name="LanJoinRadio"
+                                         Content="{DynamicResource L.New.LanJoin}"
+                                         GroupName="LanRole"
+                                         Checked="OnLanRoleChanged"
+                                         AutomationProperties.AutomationId="LanJoin" />
+                        </StackPanel>
+                        <TextBlock x:Name="LanAddressLabel"
+                                   Text="{DynamicResource L.New.LanAddress}"
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource MutedTextBrush}"
+                                   Margin="0,0,0,6"
+                                   Visibility="Collapsed" />
+                        <TextBox x:Name="LanAddressBox"
+                                 Height="42"
+                                 Text="192.168.1.2:7777"
+                                 Visibility="Collapsed"
+                                 AutomationProperties.AutomationId="LanAddress" />
+                        <TextBlock x:Name="LanStatusText"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource AccentBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,10,0,0"
+                                   Visibility="Collapsed"
+                                   AutomationProperties.AutomationId="LanStatus" />
                     </StackPanel>
                 </StackPanel>
             </Border>
