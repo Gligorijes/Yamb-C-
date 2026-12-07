@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+## [1.2.3] - 2026-12-07
+- Uklonjen slajder za FPS animacija; animacije uvek rade glatko na maksimalnoj brzini.
+
 ## [1.2.2] - 2026-12-04
 - Instalater je redizajniran u tamnu temu sa zaglavljem inspirisanim igrom: pet kockica, naziv "Yamb", opis "Balkanska igra kockicama" i verzija na jednom mestu.
 - Pre instalacije sada se bira jezik instalatera (srpski ili engleski).
