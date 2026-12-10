@@ -19,6 +19,7 @@ public sealed class LanHostServer : IAsyncDisposable
     private Task? _acceptTask;
     private TcpClient? _client;
     private Guid _gameId;
+    private volatile bool _hasGuest;
 
     public LanHostServer(IGameService gameService, string hostName)
     {
@@ -47,51 +48,55 @@ public sealed class LanHostServer : IAsyncDisposable
     {
         try
         {
-            _client = await _listener.AcceptTcpClientAsync(_cts.Token);
-            _listener.Stop();
-            using NetworkStream stream = _client.GetStream();
-
-            var hello = await LanJson.ReadAsync<LanHello>(stream, _cts.Token);
-            if (hello is null || hello.Kind != "yamb-lan" || hello.ProtocolVersion != 1)
+            while (!_cts.IsCancellationRequested && !_hasGuest)
             {
-                await LanJson.WriteAsync(stream, new LanWelcome { Ok = false, Error = "Incompatible client." }, _cts.Token);
-                return;
-            }
-
-            string guestName = string.IsNullOrWhiteSpace(hello.PlayerName) ? "Guest" : hello.PlayerName.Trim();
-            _guestHello.TrySetResult(guestName);
-
-            // Wait until host creates the game (so we can include real gameId).
-            var gameId = await _gameReady.Task.WaitAsync(_cts.Token);
-
-            await LanJson.WriteAsync(stream, new LanWelcome
-            {
-                Ok = true,
-                GameId = gameId,
-                PlayerIndex = 1,
-                HostName = _hostName,
-                GuestName = guestName
-            }, _cts.Token);
-
-            while (!_cts.IsCancellationRequested)
-            {
-                LanRequest? request;
+                TcpClient? candidate = null;
                 try
                 {
-                    request = await LanJson.ReadAsync<LanRequest>(stream, _cts.Token);
-                }
-                catch (IOException)
-                {
-                    break;
-                }
-                catch (OperationCanceledException)
-                {
-                    break;
-                }
+                    candidate = await _listener.AcceptTcpClientAsync(_cts.Token);
+                    using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+                    connectCts.CancelAfter(TimeSpan.FromSeconds(5));
+                    using NetworkStream stream = candidate.GetStream();
 
-                if (request is null) break;
-                LanResponse response = await HandleAsync(request);
-                await LanJson.WriteAsync(stream, response, _cts.Token);
+                    var hello = await LanJson.ReadAsync<LanHello>(stream, connectCts.Token);
+                    if (hello is null || hello.Kind != "yamb-lan" || hello.ProtocolVersion != 1)
+                    {
+                        await LanJson.WriteAsync(stream, new LanWelcome { Ok = false, Error = "Incompatible client." }, connectCts.Token);
+                        candidate.Close();
+                        continue;
+                    }
+
+                    string guestName = string.IsNullOrWhiteSpace(hello.PlayerName) ? "Guest" : hello.PlayerName.Trim();
+                    _hasGuest = true;
+                    _client = candidate;
+                    candidate = null;
+                    _guestHello.TrySetResult(guestName);
+
+                    // Wait until host creates the game (so we can include real gameId).
+                    var gameId = await _gameReady.Task.WaitAsync(_cts.Token);
+
+                    await LanJson.WriteAsync(stream, new LanWelcome
+                    {
+                        Ok = true,
+                        GameId = gameId,
+                        PlayerIndex = 1,
+                        HostName = _hostName,
+                        GuestName = guestName
+                    }, connectCts.Token);
+
+                    await RunSessionAsync(_client, _cts.Token);
+                    return;
+                }
+                catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch
+                {
+                    try { candidate?.Close(); } catch { }
+                    if (_hasGuest) throw;
+                    // bad probe/client: keep listening
+                }
             }
         }
         catch (OperationCanceledException)
@@ -104,12 +109,40 @@ public sealed class LanHostServer : IAsyncDisposable
         }
     }
 
+    private async Task RunSessionAsync(TcpClient client, CancellationToken ct)
+    {
+        using NetworkStream stream = client.GetStream();
+        while (!ct.IsCancellationRequested)
+        {
+            LanRequest? request;
+            try
+            {
+                request = await LanJson.ReadAsync<LanRequest>(stream, ct);
+            }
+            catch (IOException)
+            {
+                break;
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
+
+            if (request is null) break;
+            LanResponse response = await HandleAsync(request);
+            await LanJson.WriteAsync(stream, response, ct);
+        }
+    }
+
     private async Task<LanResponse> HandleAsync(LanRequest request)
     {
         try
         {
             if (request.GameId != _gameId)
                 return Error(request, "Invalid game.");
+
+            // Host is authoritative: guest is always player index 1.
+            const int guestIndex = 1;
 
             switch (request.Method)
             {
@@ -118,17 +151,17 @@ public sealed class LanHostServer : IAsyncDisposable
                 case LanMethod.GetGame:
                     return Ok(request, await _gameService.GetGameAsync(request.GameId));
                 case LanMethod.RollDice:
-                    return Ok(request, await _gameService.RollDiceAsync(request.GameId, request.PlayerIndex));
+                    return Ok(request, await _gameService.RollDiceAsync(request.GameId, guestIndex));
                 case LanMethod.ToggleHold:
-                    return Ok(request, await _gameService.ToggleHoldAsync(request.GameId, request.PlayerIndex, request.DieIndex));
+                    return Ok(request, await _gameService.ToggleHoldAsync(request.GameId, guestIndex, request.DieIndex));
                 case LanMethod.Announce:
-                    return Ok(request, await _gameService.AnnounceAsync(request.GameId, request.PlayerIndex, request.Row));
+                    return Ok(request, await _gameService.AnnounceAsync(request.GameId, guestIndex, request.Row));
                 case LanMethod.WriteScore:
-                    return Ok(request, await _gameService.WriteScoreAsync(request.GameId, request.PlayerIndex, request.Column, request.Row));
+                    return Ok(request, await _gameService.WriteScoreAsync(request.GameId, guestIndex, request.Column, request.Row));
                 case LanMethod.GetAvailableMoves:
-                    return Moves(request, await _gameService.GetAvailableMovesAsync(request.GameId, request.PlayerIndex));
+                    return Moves(request, await _gameService.GetAvailableMovesAsync(request.GameId, guestIndex));
                 case LanMethod.GetAnnouncementCandidates:
-                    return Moves(request, await _gameService.GetAnnouncementCandidatesAsync(request.GameId, request.PlayerIndex));
+                    return Moves(request, await _gameService.GetAnnouncementCandidatesAsync(request.GameId, guestIndex));
                 default:
                     return Error(request, "Unknown request.");
             }

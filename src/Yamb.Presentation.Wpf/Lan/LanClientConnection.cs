@@ -12,6 +12,8 @@ public sealed class LanClientConnection : IAsyncDisposable
     {
         _client = client;
         _stream = client.GetStream();
+        _client.ReceiveTimeout = 10000;
+        _client.SendTimeout = 10000;
     }
 
     public static async Task<(LanClientConnection Connection, LanWelcome Welcome)> ConnectAsync(
@@ -21,7 +23,9 @@ public sealed class LanClientConnection : IAsyncDisposable
         CancellationToken ct)
     {
         var client = new TcpClient();
-        await client.ConnectAsync(host, port, ct);
+        using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        connectCts.CancelAfter(TimeSpan.FromSeconds(5));
+        await client.ConnectAsync(host, port, connectCts.Token);
         var connection = new LanClientConnection(client);
         try
         {
@@ -30,9 +34,9 @@ public sealed class LanClientConnection : IAsyncDisposable
                 Kind = "yamb-lan",
                 ProtocolVersion = 1,
                 PlayerName = playerName
-            }, ct);
+            }, connectCts.Token);
 
-            var welcome = await LanJson.ReadAsync<LanWelcome>(connection._stream, ct)
+            var welcome = await LanJson.ReadAsync<LanWelcome>(connection._stream, connectCts.Token)
                 ?? throw new InvalidOperationException("Host did not respond.");
             if (!welcome.Ok)
                 throw new InvalidOperationException(welcome.Error ?? "Host rejected the connection.");
@@ -51,8 +55,10 @@ public sealed class LanClientConnection : IAsyncDisposable
         await _gate.WaitAsync(ct);
         try
         {
-            await LanJson.WriteAsync(_stream, request, ct);
-            var response = await LanJson.ReadAsync<LanResponse>(_stream, ct)
+            using var ioCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            ioCts.CancelAfter(TimeSpan.FromSeconds(10));
+            await LanJson.WriteAsync(_stream, request, ioCts.Token);
+            var response = await LanJson.ReadAsync<LanResponse>(_stream, ioCts.Token)
                 ?? throw new InvalidOperationException("No response from host.");
             return response;
         }

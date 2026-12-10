@@ -89,7 +89,8 @@ public static class Localization
         ["L.Error.Generic"] = ("Došlo je do neočekivane greške.", "An unexpected error occurred."),
         ["L.Error.WriteAnnouncement"] = ("Najavili ste polje; ovog poteza možete upisati samo to polje u koloni Najava.", "You announced a cell; this turn you can only write that cell in the Announcement column."),
         ["L.Error.NotAvailable"] = ("Izabrano polje nije dostupno po trenutnim pravilima.", "The selected cell is not available under the current rules."),
-        ["L.Error.MaximumColumn"] = ("Maksimalna kolona zahteva najveći mogući rezultat za izabrani red.", "The Maximum column requires the highest possible score for the selected row."),
+        ["L.Error.MaximumColumn"] = ("Maksimalna kolona: upišite najveći mogući rezultat, ili 0 ako maksimum nije moguć.", "The Maximum column requires the highest possible score for the selected row, or 0 when that maximum is not possible."),
+        ["L.Error.HoldWouldBlockHand"] = ("Ne možete zadržati ovu kockicu: kolona Ruka bi postala nedostupna i ne bi ostao nijedan potez.", "Cannot hold this die: the Hand column would become unavailable and no other move would remain."),
         ["L.Error.AnnouncementFilled"] = ("To polje u koloni Najava je već popunjeno.", "That cell in the Announcement column is already filled."),
         ["L.Error.ColumnMissing"] = ("Izabrana kolona ne postoji na ovom listu.", "The selected column is not part of this sheet."),
 

@@ -469,9 +469,9 @@ public partial class GameView : UserControl
                     await RefreshAsync();
                     PulseCell(playerIndex, column, row);
                 }
-                catch (DomainException)
+                catch (DomainException ex)
                 {
-                    ShowPopup(L("L.Game.Row.Yamb"), L("L.Game.NotAvailable"), (L("L.Game.Ok"), HidePopup));
+                    ShowPopup(Localization.Text("L.App.ErrorTitle"), ErrorText.From(ex), (L("L.Game.Ok"), HidePopup));
                 }
 
                 return;
@@ -501,10 +501,9 @@ public partial class GameView : UserControl
                 await RefreshAsync();
                 PulseCell(playerIndex, column, row);
             }
-            catch (DomainException)
+            catch (DomainException ex)
             {
-                var message = game.AnnouncedRow is not null ? L("L.Game.CannotWrite") : L("L.Game.NotAvailable");
-                ShowPopup(L("L.Game.Row.Yamb"), message, (L("L.Game.Ok"), HidePopup));
+                ShowPopup(Localization.Text("L.App.ErrorTitle"), ErrorText.From(ex), (L("L.Game.Ok"), HidePopup));
             }
         });
     }

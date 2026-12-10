@@ -79,7 +79,7 @@ public sealed class YambGame
     public DiceSet Roll()
     {
         if (RollNumber >= Rules.MaxRollsPerTurn)
-            throw new DomainException($"Maximum {Rules.MaxRollsPerTurn} rolls per turn. Write a score first.");
+            throw new DomainException($"Maximum {Rules.MaxRollsPerTurn} rolls per turn. Write a score first.", DomainErrorCode.MaxRolls);
 
         AllDiceThrownThisRoll = CurrentDice.AllDiceThrown || RollNumber == 0;
         CurrentDice = CurrentDice.Reroll(_rng);
@@ -90,7 +90,7 @@ public sealed class YambGame
     public void ToggleHold(int dieIndex)
     {
         if (RollNumber == 0)
-            throw new DomainException("Roll the dice first.");
+            throw new DomainException("Roll the dice first.", DomainErrorCode.RollFirst);
         if (dieIndex < 0 || dieIndex >= CurrentDice.Count)
             throw new ArgumentOutOfRangeException(nameof(dieIndex));
 
@@ -101,13 +101,14 @@ public sealed class YambGame
         // hold stays allowed: it is the escape hatch for games saved before the
         // hold guard below existed and would otherwise have no legal move.
         if (!wasHeld && RollNumber >= Rules.MaxRollsPerTurn)
-            throw new DomainException("Cannot change holds after the final roll.");
+            throw new DomainException("Cannot change holds after the final roll.", DomainErrorCode.HoldsAfterFinal);
 
         dice[dieIndex] = dice[dieIndex].WithHeld(!wasHeld);
 
         if (!wasHeld && dice.Any(die => die.IsHeld) && !HasMoveWhenDiceAreHeld())
             throw new DomainException(
-                "Cannot hold this die: the Hand column would become unavailable and no other move would remain.");
+                "Cannot hold this die: the Hand column would become unavailable and no other move would remain.",
+                DomainErrorCode.HoldWouldBlockHand);
 
         CurrentDice = new DiceSet(dice);
 
@@ -134,13 +135,13 @@ public sealed class YambGame
     public void Announce(Row row)
     {
         if (Phase != RollPhase.AfterFirstRoll)
-            throw new DomainException("Announcement can only be made after the first roll.");
+            throw new DomainException("Announcement can only be made after the first roll.", DomainErrorCode.AnnouncePhase);
         if (AnnouncedRow is not null)
-            throw new DomainException("A row has already been announced this turn.");
+            throw new DomainException("A row has already been announced this turn.", DomainErrorCode.AlreadyAnnounced);
         if (!Enum.IsDefined(row))
             throw new ArgumentOutOfRangeException(nameof(row));
         if (CurrentPlayer.Scoresheet.IsCellFilled(Column.Announcement, row))
-            throw new DomainException($"Row {row} in the Announcement column is already filled.");
+            throw new DomainException($"Row {row} in the Announcement column is already filled.", DomainErrorCode.AnnouncementFilled);
 
         AnnouncedRow = row;
     }
@@ -148,17 +149,18 @@ public sealed class YambGame
     public void WriteScore(Column column, Row row)
     {
         if (IsGameOver)
-            throw new DomainException("The game is already over.");
+            throw new DomainException("The game is already over.", DomainErrorCode.GameOver);
 
         if (RollNumber == 0)
-            throw new DomainException("You must roll at least once before writing a score.");
+            throw new DomainException("You must roll at least once before writing a score.", DomainErrorCode.RollFirst);
 
         if (AnnouncedRow is not null && (column != Column.Announcement || row != AnnouncedRow.Value))
             throw new DomainException(
-                $"You announced {AnnouncedRow.Value}; you must write it in the Announcement column this turn.");
+                $"You announced {AnnouncedRow.Value}; you must write it in the Announcement column this turn.",
+                DomainErrorCode.AnnouncementRequired);
 
         if (!Columns.Contains(column))
-            throw new DomainException($"Column {column} is not part of this sheet.");
+            throw new DomainException($"Column {column} is not part of this sheet.", DomainErrorCode.ColumnNotInSheet);
 
         var context = new TurnContext(
             Phase,
@@ -170,13 +172,18 @@ public sealed class YambGame
             column, CurrentPlayer.Scoresheet.GetColumnCells(column), context);
 
         if (!availableRows.Contains(row))
-            throw new DomainException($"Cannot write to [{column}][{row}] under current rules.");
+            throw new DomainException($"Cannot write to [{column}][{row}] under current rules.", DomainErrorCode.CellNotAvailable);
 
         int score = _engine.Calculate(CurrentDice.Values, row, RollNumber);
 
-        if (column == Column.Maximum && score != _engine.GetMaximum(row))
-            throw new DomainException(
-                $"Maximum column requires the highest possible score ({_engine.GetMaximum(row)}) for {row}.");
+        // Maximum column: write the theoretical maximum when achieved; otherwise
+        // allow a 0 (scratch) so the game can never deadlock.
+        if (column == Column.Maximum)
+        {
+            int maxScore = _engine.GetMaximum(row);
+            if (score != maxScore)
+                score = 0;
+        }
 
         int writingPlayerIndex = CurrentPlayerIndex;
         CurrentPlayer.Scoresheet.WriteScore(column, row, score);

@@ -6,28 +6,32 @@ namespace Yamb.Infrastructure.Persistence;
 
 public sealed class EfLeaderboardRepository : ILeaderboardRepository
 {
-    private readonly YambDbContext _db;
+    private readonly IDbContextFactory<YambDbContext> _dbFactory;
 
-    public EfLeaderboardRepository(YambDbContext db)
+    public EfLeaderboardRepository(IDbContextFactory<YambDbContext> dbFactory)
     {
-        _db = db;
+        _dbFactory = dbFactory;
     }
 
-    public async Task<IReadOnlyList<LeaderboardEntry>> GetTopAsync(int count) =>
-        await _db.LeaderboardEntries
+    public async Task<IReadOnlyList<LeaderboardEntry>> GetTopAsync(int count)
+    {
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        return await db.LeaderboardEntries
             .AsNoTracking()
             .OrderByDescending(e => e.Score)
             .ThenBy(e => e.AchievedAt)
             .Take(count)
             .Select(e => new LeaderboardEntry(e.Id, e.Participants, e.Score, e.AchievedAt))
             .ToListAsync();
+    }
 
     public async Task<bool> QualifiesAsync(int score, int topN)
     {
-        int count = await _db.LeaderboardEntries.CountAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        int count = await db.LeaderboardEntries.CountAsync();
         if (count < topN) return true;
 
-        int cutoff = await _db.LeaderboardEntries
+        int cutoff = await db.LeaderboardEntries
             .OrderByDescending(e => e.Score)
             .ThenBy(e => e.AchievedAt)
             .Skip(topN - 1)
@@ -39,19 +43,21 @@ public sealed class EfLeaderboardRepository : ILeaderboardRepository
 
     public async Task AddAsync(LeaderboardEntry entry)
     {
-        _db.LeaderboardEntries.Add(new LeaderboardEntryEntity
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        db.LeaderboardEntries.Add(new LeaderboardEntryEntity
         {
             Id = entry.Id,
             Participants = entry.Participants,
             Score = entry.Score,
             AchievedAt = entry.AchievedAt
         });
-        await _db.SaveChangesAsync();
+        await db.SaveChangesAsync();
     }
 
     public async Task TrimToAsync(int max)
     {
-        var toRemove = await _db.LeaderboardEntries
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        var toRemove = await db.LeaderboardEntries
             .OrderByDescending(e => e.Score)
             .ThenBy(e => e.AchievedAt)
             .Skip(max)
@@ -59,12 +65,13 @@ public sealed class EfLeaderboardRepository : ILeaderboardRepository
 
         if (toRemove.Count == 0) return;
 
-        _db.LeaderboardEntries.RemoveRange(toRemove);
-        await _db.SaveChangesAsync();
+        db.LeaderboardEntries.RemoveRange(toRemove);
+        await db.SaveChangesAsync();
     }
 
     public async Task ClearAsync()
     {
-        await _db.LeaderboardEntries.ExecuteDeleteAsync();
+        await using var db = await _dbFactory.CreateDbContextAsync();
+        await db.LeaderboardEntries.ExecuteDeleteAsync();
     }
 }

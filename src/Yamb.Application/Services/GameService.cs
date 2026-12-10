@@ -60,7 +60,14 @@ public sealed class GameService : IGameService
         var game = new YambGame(command.Mode, players, ruleset, columns: columns);
 
         await _gameRepository.SaveAsync(game);
-        await _analytics.TrackGameStartedAsync(command.Mode);
+        try
+        {
+            await _analytics.TrackGameStartedAsync(command.Mode);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not track game start for {GameId}.", game.Id);
+        }
 
         return ToDto(game);
     }
@@ -151,8 +158,16 @@ public sealed class GameService : IGameService
             game.WriteScore(column, row);
 
             var score = player.Scoresheet.GetCell(column, row) ?? 0;
-            await _analytics.TrackColumnUsageAsync(column, row, score);
+            // Save first: telemetry must never consume a player's move.
             await _gameRepository.SaveAsync(game);
+            try
+            {
+                await _analytics.TrackColumnUsageAsync(column, row, score);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogWarning(ex, "Could not track column usage for game {GameId}.", game.Id);
+            }
             await PublishEventsAsync(game);
             await HandleCompletedGameAsync(game);
 
@@ -188,11 +203,8 @@ public sealed class GameService : IGameService
     {
         if (!game.IsGameOver || game.CompletionRecorded) return;
 
-        game.MarkCompletionRecorded();
-        await _gameRepository.SaveAsync(game);
-
-        // Completion is already persisted. A failing analytics or leaderboard
-        // backend must not turn a finished game into an UI error.
+        // Finalize first; only mark completion recorded after successful submission
+        // so a transient leaderboard failure can be retried on next load/action.
         try
         {
             var finalScores = game.Players
@@ -226,6 +238,9 @@ public sealed class GameService : IGameService
                 double reward = Math.Clamp((bot - human) / 120.0 + outcome, -1, 1);
                 await _experience.CompleteGameAsync(game.Id, reward);
             }
+
+            game.MarkCompletionRecorded();
+            await _gameRepository.SaveAsync(game);
         }
         catch (Exception ex)
         {
@@ -260,10 +275,17 @@ public sealed class GameService : IGameService
             foreach (var row in ColumnValidator.GetAvailableRows(column, cells, context))
             {
                 int previewScore = game.PreviewScore(row);
-                if (column == Column.Maximum && previewScore != game.GetMaximumScore(row))
-                    continue;
-
-                moves.Add(new AvailableMoveDto(column, row, previewScore));
+                if (column == Column.Maximum)
+                {
+                    int max = game.GetMaximumScore(row);
+                    // Maximum column: write the maximum when achieved, otherwise allow 0 (scratch)
+                    // so the game cannot deadlock.
+                    moves.Add(new AvailableMoveDto(column, row, previewScore == max ? previewScore : 0));
+                }
+                else
+                {
+                    moves.Add(new AvailableMoveDto(column, row, previewScore));
+                }
             }
         }
 

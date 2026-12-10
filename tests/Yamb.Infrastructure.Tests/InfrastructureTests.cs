@@ -17,25 +17,35 @@ using Yamb.Infrastructure.Telemetry;
 
 namespace Yamb.Infrastructure.Tests;
 
+internal sealed class TestDbContextFactory : IDbContextFactory<YambDbContext>
+{
+    private readonly DbContextOptions<YambDbContext> _options;
+    public TestDbContextFactory(DbContextOptions<YambDbContext> options) => _options = options;
+    public YambDbContext CreateDbContext() => new(_options);
+}
+
 public class EfLeaderboardRepositoryTests
 {
-    private static YambDbContext CreateContext()
+    private static (IDbContextFactory<YambDbContext> Factory, SqliteConnection Connection) CreateFactory()
     {
         var connection = new SqliteConnection("Data Source=:memory:");
         connection.Open();
         var options = new DbContextOptionsBuilder<YambDbContext>()
             .UseSqlite(connection)
             .Options;
-        var db = new YambDbContext(options);
-        db.Database.EnsureCreated();
-        return db;
+        using (var db = new YambDbContext(options))
+        {
+            db.Database.EnsureCreated();
+        }
+        return (new TestDbContextFactory(options), connection);
     }
 
     [Fact]
     public async Task AddAndGetTop_OrdersByScoreDescending()
     {
-        using var db = CreateContext();
-        var repo = new EfLeaderboardRepository(db);
+        var (factory, connection) = CreateFactory();
+        using var _ = connection;
+        var repo = new EfLeaderboardRepository(factory);
 
         await repo.AddAsync(new LeaderboardEntry(Guid.NewGuid(), "A", 100, DateTime.UtcNow));
         await repo.AddAsync(new LeaderboardEntry(Guid.NewGuid(), "B", 300, DateTime.UtcNow));
@@ -49,8 +59,9 @@ public class EfLeaderboardRepositoryTests
     [Fact]
     public async Task Qualifies_EmptyLeaderboard_ReturnsTrue()
     {
-        using var db = CreateContext();
-        var repo = new EfLeaderboardRepository(db);
+        var (factory, connection) = CreateFactory();
+        using var _ = connection;
+        var repo = new EfLeaderboardRepository(factory);
 
         (await repo.QualifiesAsync(1, topN: 10)).Should().BeTrue();
     }
@@ -58,8 +69,9 @@ public class EfLeaderboardRepositoryTests
     [Fact]
     public async Task Qualifies_BelowCutoff_ReturnsFalse()
     {
-        using var db = CreateContext();
-        var repo = new EfLeaderboardRepository(db);
+        var (factory, connection) = CreateFactory();
+        using var _ = connection;
+        var repo = new EfLeaderboardRepository(factory);
 
         for (int i = 0; i < 10; i++)
         {
@@ -73,8 +85,9 @@ public class EfLeaderboardRepositoryTests
     [Fact]
     public async Task TrimTo_RemovesEntriesBeyondMax()
     {
-        using var db = CreateContext();
-        var repo = new EfLeaderboardRepository(db);
+        var (factory, connection) = CreateFactory();
+        using var _ = connection;
+        var repo = new EfLeaderboardRepository(factory);
 
         for (int i = 0; i < 5; i++)
         {
@@ -89,23 +102,26 @@ public class EfLeaderboardRepositoryTests
 
 public class EfGameRepositoryTests
 {
-    private static YambDbContext CreateContext()
+    private static (IDbContextFactory<YambDbContext> Factory, SqliteConnection Connection) CreateFactory()
     {
         var connection = new SqliteConnection("Data Source=:memory:");
         connection.Open();
         var options = new DbContextOptionsBuilder<YambDbContext>()
             .UseSqlite(connection)
             .Options;
-        var db = new YambDbContext(options);
-        db.Database.EnsureCreated();
-        return db;
+        using (var db = new YambDbContext(options))
+        {
+            db.Database.EnsureCreated();
+        }
+        return (new TestDbContextFactory(options), connection);
     }
 
     [Fact]
     public async Task SaveAndLoad_PreservesGameState()
     {
-        using var db = CreateContext();
-        var repo = new EfGameRepository(db, GameRuleset.Default);
+        var (factory, connection) = CreateFactory();
+        using var _ = connection;
+        var repo = new EfGameRepository(factory, GameRuleset.Default);
         var game = new YambGame(GameMode.TwoPlayer,
             new[] { new Player("Ana"), new Player("Bog") });
         game.Roll();
@@ -127,8 +143,9 @@ public class EfGameRepositoryTests
     [Fact]
     public async Task SaveAndLoad_PreservesFiveDiceRules()
     {
-        using var db = CreateContext();
-        var repo = new EfGameRepository(db, GameRuleset.Default);
+        var (factory, connection) = CreateFactory();
+        using var _ = connection;
+        var repo = new EfGameRepository(factory, GameRuleset.Default);
         var rules = GameRuleset.Default with { DiceCount = 5, ScoringDiceCount = 5 };
         var game = new YambGame(
             GameMode.SinglePlayer,
@@ -148,8 +165,9 @@ public class EfGameRepositoryTests
     [Fact]
     public async Task SaveTwice_UpdatesExistingSnapshot()
     {
-        using var db = CreateContext();
-        var repo = new EfGameRepository(db, GameRuleset.Default);
+        var (factory, connection) = CreateFactory();
+        using var _ = connection;
+        var repo = new EfGameRepository(factory, GameRuleset.Default);
         var game = new YambGame(GameMode.SinglePlayer, new[] { new Player("Ana") });
 
         await repo.SaveAsync(game);
@@ -165,8 +183,9 @@ public class EfGameRepositoryTests
     [Fact]
     public async Task WriteOnLoadedGame_PersistsCorrectly()
     {
-        using var db = CreateContext();
-        var repo = new EfGameRepository(db, GameRuleset.Default);
+        var (factory, connection) = CreateFactory();
+        using var _ = connection;
+        var repo = new EfGameRepository(factory, GameRuleset.Default);
         var game = new YambGame(GameMode.SinglePlayer, new[] { new Player("Ana") });
         game.Roll();
         await repo.SaveAsync(game);
@@ -182,8 +201,9 @@ public class EfGameRepositoryTests
     [Fact]
     public async Task ListSummaries_ReturnsSavedGames()
     {
-        using var db = CreateContext();
-        var repo = new EfGameRepository(db, GameRuleset.Default);
+        var (factory, connection) = CreateFactory();
+        using var _ = connection;
+        var repo = new EfGameRepository(factory, GameRuleset.Default);
         var game = new YambGame(GameMode.SinglePlayer, new[] { new Player("Ana") });
         await repo.SaveAsync(game);
 
@@ -202,8 +222,9 @@ public class EfGameRepositoryTests
     [Fact]
     public async Task Delete_RemovesSavedGame()
     {
-        using var db = CreateContext();
-        var repo = new EfGameRepository(db, GameRuleset.Default);
+        var (factory, connection) = CreateFactory();
+        using var _ = connection;
+        var repo = new EfGameRepository(factory, GameRuleset.Default);
         var game = new YambGame(GameMode.SinglePlayer, new[] { new Player("Ana") });
         await repo.SaveAsync(game);
 
