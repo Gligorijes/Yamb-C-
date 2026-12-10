@@ -1,3 +1,4 @@
+using System.IO;
 using System.Text;
 using System.Windows;
 using System.Windows.Automation;
@@ -759,6 +760,8 @@ public partial class GameView : UserControl
         if (IsBotTurn(game)) _ = RunBotTurnAsync();
     }
 
+    private int _lanPollFailures;
+
     private async Task PollLanAsync()
     {
         if (!IsLan || _busy || _gameOverHandled) return;
@@ -766,16 +769,30 @@ public partial class GameView : UserControl
         try
         {
             await RefreshAsync();
+            _lanPollFailures = 0;
         }
-        catch
+        catch (Exception ex) when (ex is IOException or System.Net.Sockets.SocketException or OperationCanceledException or InvalidOperationException)
         {
             if (_gameOverHandled) return;
+            _lanPollFailures++;
+            if (_lanPollFailures < 2) return; // transient glitch tolerance
             _lanPollTimer?.Stop();
             MessageBox.Show(Window.GetWindow(this),
                 Localization.Text("L.Game.LanDisconnected"),
                 Localization.Text("L.New.LanErrorTitle"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
             _onExitToMenu();
+        }
+        catch (Exception ex)
+        {
+            // Unexpected error: show it but don't drop the session as "disconnected".
+            if (_gameOverHandled) return;
+            _lanPollTimer?.Stop();
+            MessageBox.Show(Window.GetWindow(this),
+                ErrorText.From(ex),
+                Localization.Text("L.App.ErrorTitle"),
+                MessageBoxButton.OK, MessageBoxImage.Warning);
+            _lanPollTimer?.Start();
         }
     }
 

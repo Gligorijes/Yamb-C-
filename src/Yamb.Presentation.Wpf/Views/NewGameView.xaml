@@ -448,6 +448,19 @@
                                  Text="192.168.1.2:7777"
                                  Visibility="Collapsed"
                                  AutomationProperties.AutomationId="LanAddress" />
+                        <TextBlock Text="{DynamicResource L.New.LanPin}"
+                                   FontSize="12.5"
+                                   Foreground="{DynamicResource MutedTextBrush}"
+                                   Margin="0,10,0,6" />
+                        <TextBox x:Name="LanPinBox"
+                                 Height="42"
+                                 MaxLength="12"
+                                 AutomationProperties.AutomationId="LanPin" />
+                        <TextBlock Text="{DynamicResource L.New.LanPinHint}"
+                                   FontSize="11.5"
+                                   Foreground="{DynamicResource MutedTextBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,6,0,0" />
                         <TextBlock x:Name="LanStatusText"
                                    FontSize="12"
                                    Foreground="{DynamicResource AccentBrush}"
@@ -455,6 +468,13 @@
                                    Margin="0,10,0,0"
                                    Visibility="Collapsed"
                                    AutomationProperties.AutomationId="LanStatus" />
+                        <Button x:Name="CopyLanAddressButton"
+                                Content="{DynamicResource L.New.LanCopyAddress}"
+                                Style="{StaticResource OutlineBtn}"
+                                Margin="0,10,0,0"
+                                HorizontalAlignment="Left"
+                                Visibility="Collapsed"
+                                Click="OnCopyLanAddressClick" />
                     </StackPanel>
                 </StackPanel>
             </Border>

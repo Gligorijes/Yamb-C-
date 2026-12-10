@@ -10,11 +10,25 @@ public static class ErrorText
         if (exception is DomainException domain)
             return FromDomain(domain);
 
+        if (exception is GameException gameEx)
+            return FromGame(gameEx);
+
         if (Localization.Language == AppLanguage.English) return exception.Message;
 
-        if (exception is GameNotFoundException) return Localization.Text("L.Error.GameNotFound");
-
         return TranslateDynamic(exception.Message);
+    }
+
+    private static string FromGame(GameException ex)
+    {
+        if (Localization.Language == AppLanguage.English) return ex.Message;
+
+        return ex.Code switch
+        {
+            GameErrorCode.GameNotFound => Localization.Text("L.Error.GameNotFound"),
+            GameErrorCode.InvalidRequest => TranslateDynamic(ex.Message),
+            GameErrorCode.InvalidState => TranslateDynamic(ex.Message),
+            _ => TranslateDynamic(ex.Message)
+        };
     }
 
     private static string FromDomain(DomainException ex)

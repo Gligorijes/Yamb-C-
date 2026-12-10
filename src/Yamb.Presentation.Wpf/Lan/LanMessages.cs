@@ -40,6 +40,7 @@ public sealed class LanHello
     public string Kind { get; set; } = "yamb-lan";
     public int ProtocolVersion { get; set; } = 1;
     public string? PlayerName { get; set; }
+    public string? Pin { get; set; }
 }
 
 public sealed class LanWelcome

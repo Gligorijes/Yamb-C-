@@ -66,6 +66,8 @@ public partial class NewGameView : UserControl
             UiAnimations.PopIn(radio, 0.18);
     }
 
+    private string? _lastLanAddress;
+
     private void OnLanRoleChanged(object sender, RoutedEventArgs e)
     {
         if (LanAddressBox is null) return;
@@ -77,7 +79,22 @@ public partial class NewGameView : UserControl
         bool join = LanJoinRadio.IsChecked == true;
         LanAddressLabel.Visibility = join ? Visibility.Visible : Visibility.Collapsed;
         LanAddressBox.Visibility = join ? Visibility.Visible : Visibility.Collapsed;
+        CopyLanAddressButton.Visibility = (!join && !string.IsNullOrWhiteSpace(_lastLanAddress)) ? Visibility.Visible : Visibility.Collapsed;
         StartButton.Content = Localization.Text(join ? "L.New.LanJoinStart" : "L.New.LanHostStart");
+    }
+
+    private void OnCopyLanAddressClick(object sender, RoutedEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_lastLanAddress)) return;
+        try
+        {
+            Clipboard.SetText(_lastLanAddress);
+            ShowLanStatus(Localization.Format("L.New.LanCopied", _lastLanAddress));
+        }
+        catch
+        {
+            // clipboard can fail if unavailable; ignore
+        }
     }
 
     private void OnNextClick(object sender, RoutedEventArgs e)
@@ -162,13 +179,27 @@ public partial class NewGameView : UserControl
         try
         {
             string myName = Normalize(Player1Box.Text, Localization.Text("L.New.DefaultPlayer1"));
+            string? pin = string.IsNullOrWhiteSpace(LanPinBox.Text) ? null : LanPinBox.Text.Trim();
             bool host = LanHostRadio.IsChecked == true;
 
             if (host)
             {
-                var server = new LanHostServer(_gameService, myName);
+                var server = new LanHostServer(_gameService, myName, pin, async join =>
+                {
+                    return await Dispatcher.InvokeAsync(() =>
+                    {
+                        var result = MessageBox.Show(Window.GetWindow(this),
+                            Localization.Format("L.New.LanJoinRequestBody", join.GuestName),
+                            Localization.Text("L.New.LanJoinRequestTitle"),
+                            MessageBoxButton.YesNo,
+                            MessageBoxImage.Question);
+                        return result == MessageBoxResult.Yes;
+                    }).Task;
+                });
                 server.Start();
                 string address = GetLocalIpv4() + ":" + server.Port;
+                _lastLanAddress = address;
+                CopyLanAddressButton.Visibility = Visibility.Visible;
                 ShowLanStatus(Localization.Format("L.New.LanWaiting", address, ""));
 
                 string guestName = await server.GuestHello.WaitAsync(ct);
@@ -200,7 +231,7 @@ public partial class NewGameView : UserControl
                 }
 
                 ShowLanStatus(Localization.Format("L.New.LanConnecting", $"{hostIp}:{port}"));
-                var (connection, welcome) = await LanClientConnection.ConnectAsync(hostIp, port, myName, ct);
+                var (connection, welcome) = await LanClientConnection.ConnectAsync(hostIp, port, myName, pin, ct);
                 var remote = new RemoteGameService(connection);
                 var session = new LanSession(remote, welcome.GameId, welcome.PlayerIndex, null, connection);
                 _pendingSession = session;
@@ -216,7 +247,7 @@ public partial class NewGameView : UserControl
         catch (Exception ex)
         {
             await DisposePendingSessionAsync();
-            MessageBox.Show(Window.GetWindow(this), ex.Message,
+            MessageBox.Show(Window.GetWindow(this), LocalizeLanError(ex.Message),
                 Localization.Text("L.New.LanErrorTitle"),
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
@@ -225,6 +256,17 @@ public partial class NewGameView : UserControl
             HideLanStatus();
             SetLanBusy(false);
         }
+    }
+
+    private static string LocalizeLanError(string message)
+    {
+        return message switch
+        {
+            "Invalid PIN." => Localization.Text("L.New.LanBadPin"),
+            "Host rejected the connection." => Localization.Text("L.New.LanRejected"),
+            "Incompatible client." => Localization.Text("L.New.LanErrorTitle") + ": " + message,
+            _ => message
+        };
     }
 
     private async Task DisposePendingSessionAsync()

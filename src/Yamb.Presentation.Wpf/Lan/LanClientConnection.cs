@@ -20,6 +20,7 @@ public sealed class LanClientConnection : IAsyncDisposable
         string host,
         int port,
         string playerName,
+        string? pin,
         CancellationToken ct)
     {
         var client = new TcpClient();
@@ -33,10 +34,14 @@ public sealed class LanClientConnection : IAsyncDisposable
             {
                 Kind = "yamb-lan",
                 ProtocolVersion = 1,
-                PlayerName = playerName
+                PlayerName = playerName,
+                Pin = pin
             }, connectCts.Token);
 
-            var welcome = await LanJson.ReadAsync<LanWelcome>(connection._stream, connectCts.Token)
+            // Host may take a moment to accept/reject the guest; allow a longer read here.
+            using var welcomeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            welcomeCts.CancelAfter(TimeSpan.FromSeconds(60));
+            var welcome = await LanJson.ReadAsync<LanWelcome>(connection._stream, welcomeCts.Token)
                 ?? throw new InvalidOperationException("Host did not respond.");
             if (!welcome.Ok)
                 throw new InvalidOperationException(welcome.Error ?? "Host rejected the connection.");

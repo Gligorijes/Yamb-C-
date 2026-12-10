@@ -26,6 +26,9 @@ namespace Yamb.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("AchievedAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("GameId")
+                        .HasColumnType("TEXT");
+
                     b.Property<string>("Participants")
                         .IsRequired()
                         .HasMaxLength(50)
@@ -36,6 +39,8 @@ namespace Yamb.Infrastructure.Persistence.Migrations
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("GameId", "Participants");
 
                     b.HasIndex("Score")
                         .IsDescending();

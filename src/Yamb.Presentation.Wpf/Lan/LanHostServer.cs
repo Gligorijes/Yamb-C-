@@ -8,10 +8,23 @@ using Yamb.Domain.Exceptions;
 
 namespace Yamb.Presentation.Wpf.Lan;
 
+public sealed class LanJoinRequest
+{
+    public LanJoinRequest(string guestName)
+    {
+        GuestName = guestName;
+    }
+
+    public string GuestName { get; }
+    public TaskCompletionSource<bool> Decision { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+}
+
 public sealed class LanHostServer : IAsyncDisposable
 {
     private readonly IGameService _gameService;
     private readonly string _hostName;
+    private readonly string? _pin;
+    private readonly Func<LanJoinRequest, Task<bool>>? _approveJoin;
     private readonly TcpListener _listener;
     private readonly CancellationTokenSource _cts = new();
     private readonly TaskCompletionSource<string> _guestHello = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -21,10 +34,12 @@ public sealed class LanHostServer : IAsyncDisposable
     private Guid _gameId;
     private volatile bool _hasGuest;
 
-    public LanHostServer(IGameService gameService, string hostName)
+    public LanHostServer(IGameService gameService, string hostName, string? pin = null, Func<LanJoinRequest, Task<bool>>? approveJoin = null)
     {
         _gameService = gameService;
         _hostName = hostName;
+        _pin = string.IsNullOrWhiteSpace(pin) ? null : pin.Trim();
+        _approveJoin = approveJoin;
         _listener = new TcpListener(IPAddress.Any, 0);
         _listener.Start();
         Port = ((IPEndPoint)_listener.LocalEndpoint).Port;
@@ -54,19 +69,52 @@ public sealed class LanHostServer : IAsyncDisposable
                 try
                 {
                     candidate = await _listener.AcceptTcpClientAsync(_cts.Token);
-                    using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
-                    connectCts.CancelAfter(TimeSpan.FromSeconds(5));
+                    using var helloCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+                    helloCts.CancelAfter(TimeSpan.FromSeconds(10));
                     using NetworkStream stream = candidate.GetStream();
 
-                    var hello = await LanJson.ReadAsync<LanHello>(stream, connectCts.Token);
+                    var hello = await LanJson.ReadAsync<LanHello>(stream, helloCts.Token);
                     if (hello is null || hello.Kind != "yamb-lan" || hello.ProtocolVersion != 1)
                     {
-                        await LanJson.WriteAsync(stream, new LanWelcome { Ok = false, Error = "Incompatible client." }, connectCts.Token);
+                        await LanJson.WriteAsync(stream, new LanWelcome { Ok = false, Error = "Incompatible client." }, helloCts.Token);
+                        candidate.Close();
+                        continue;
+                    }
+
+                    if (_pin is not null && !string.Equals((_pin ?? string.Empty).Trim(), (hello.Pin ?? string.Empty).Trim(), StringComparison.Ordinal))
+                    {
+                        await LanJson.WriteAsync(stream, new LanWelcome { Ok = false, Error = "Invalid PIN." }, helloCts.Token);
                         candidate.Close();
                         continue;
                     }
 
                     string guestName = string.IsNullOrWhiteSpace(hello.PlayerName) ? "Guest" : hello.PlayerName.Trim();
+
+                    if (_approveJoin is not null)
+                    {
+                        bool accepted;
+                        try
+                        {
+                            using var approvalCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+                            approvalCts.CancelAfter(TimeSpan.FromSeconds(60));
+                            var join = new LanJoinRequest(guestName);
+                            accepted = await _approveJoin(join).WaitAsync(approvalCts.Token);
+                        }
+                        catch
+                        {
+                            accepted = false;
+                        }
+
+                        if (!accepted)
+                        {
+                            using var rejectCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+                            rejectCts.CancelAfter(TimeSpan.FromSeconds(5));
+                            await LanJson.WriteAsync(stream, new LanWelcome { Ok = false, Error = "Host rejected the connection." }, rejectCts.Token);
+                            candidate.Close();
+                            continue;
+                        }
+                    }
+
                     _hasGuest = true;
                     _client = candidate;
                     candidate = null;
@@ -75,6 +123,8 @@ public sealed class LanHostServer : IAsyncDisposable
                     // Wait until host creates the game (so we can include real gameId).
                     var gameId = await _gameReady.Task.WaitAsync(_cts.Token);
 
+                    using var welcomeCts = CancellationTokenSource.CreateLinkedTokenSource(_cts.Token);
+                    welcomeCts.CancelAfter(TimeSpan.FromSeconds(10));
                     await LanJson.WriteAsync(stream, new LanWelcome
                     {
                         Ok = true,
@@ -82,7 +132,7 @@ public sealed class LanHostServer : IAsyncDisposable
                         PlayerIndex = 1,
                         HostName = _hostName,
                         GuestName = guestName
-                    }, connectCts.Token);
+                    }, welcomeCts.Token);
 
                     await RunSessionAsync(_client, _cts.Token);
                     return;
@@ -112,12 +162,16 @@ public sealed class LanHostServer : IAsyncDisposable
     private async Task RunSessionAsync(TcpClient client, CancellationToken ct)
     {
         using NetworkStream stream = client.GetStream();
+        client.ReceiveTimeout = 15000;
+        client.SendTimeout = 15000;
         while (!ct.IsCancellationRequested)
         {
             LanRequest? request;
             try
             {
-                request = await LanJson.ReadAsync<LanRequest>(stream, ct);
+                using var readCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                readCts.CancelAfter(TimeSpan.FromSeconds(30));
+                request = await LanJson.ReadAsync<LanRequest>(stream, readCts.Token);
             }
             catch (IOException)
             {
@@ -130,7 +184,20 @@ public sealed class LanHostServer : IAsyncDisposable
 
             if (request is null) break;
             LanResponse response = await HandleAsync(request);
-            await LanJson.WriteAsync(stream, response, ct);
+            try
+            {
+                using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                writeCts.CancelAfter(TimeSpan.FromSeconds(10));
+                await LanJson.WriteAsync(stream, response, writeCts.Token);
+            }
+            catch (IOException)
+            {
+                break;
+            }
+            catch (OperationCanceledException)
+            {
+                break;
+            }
         }
     }
 

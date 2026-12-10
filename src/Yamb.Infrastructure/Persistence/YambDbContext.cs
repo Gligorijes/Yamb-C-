@@ -6,6 +6,7 @@ namespace Yamb.Infrastructure.Persistence;
 public class LeaderboardEntryEntity
 {
     public Guid Id { get; set; }
+    public Guid? GameId { get; set; }
     public string Participants { get; set; } = string.Empty;
     public int Score { get; set; }
     public DateTime AchievedAt { get; set; }
@@ -43,10 +44,12 @@ public class YambDbContext : DbContext
         modelBuilder.Entity<LeaderboardEntryEntity>(entity =>
         {
             entity.HasKey(e => e.Id);
+            entity.Property(e => e.GameId);
             entity.Property(e => e.Participants).HasColumnName("PlayerName").HasMaxLength(50).IsRequired();
             entity.Property(e => e.Score).IsRequired();
             entity.Property(e => e.AchievedAt).IsRequired();
             entity.HasIndex(e => e.Score).IsDescending();
+            entity.HasIndex(e => new { e.GameId, e.Participants });
         });
 
         modelBuilder.Entity<SavedGameEntity>(entity =>
